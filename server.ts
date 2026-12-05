@@ -14,17 +14,6 @@ import {
   updateUserAudioPreferences,
   upsertUserStageProgress,
 } from './src/db/users.ts';
-import {
-  createMultiplayerRoom,
-  executeMultiplayerAction,
-  joinMultiplayerRoom,
-  leaveMultiplayerRoom,
-  pruneExpiredRoomsAndSignals,
-  RoomActionError,
-  sanitizeText,
-  syncMultiplayerRoomState,
-} from './src/db/multiplayer.ts';
-import type { MultiplayerAction } from './src/types/multiplayer.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -32,27 +21,10 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT || 3000);
 const IS_PROD = process.env.NODE_ENV === 'production';
 
-function extractPlayerToken(req: express.Request): string {
-  const authHeader = req.headers.authorization;
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    return authHeader.slice('Bearer '.length).trim();
-  }
-  const bodyToken = req.body?.playerToken;
-  return typeof bodyToken === 'string' ? bodyToken.trim() : '';
+function sanitizeText(raw: unknown, maxLen: number): string {
+  if (typeof raw !== 'string') return '';
+  return raw.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, maxLen);
 }
-
-function handleMpError(res: express.Response, error: unknown, fallbackMessage: string): void {
-  if (error instanceof RoomActionError) {
-    res.status(error.status).json({ error: error.message });
-    return;
-  }
-  const message = error instanceof Error ? error.message : fallbackMessage;
-  res.status(500).json({ error: message });
-}
-
-setInterval(() => {
-  void pruneExpiredRoomsAndSignals();
-}, 5 * 60 * 1000).unref();
 
 async function startServer(): Promise<void> {
   const app = express();
@@ -281,69 +253,6 @@ async function startServer(): Promise<void> {
       const message =
         error instanceof Error ? error.message : 'Gagal membersihkan catatan Morse.';
       res.status(500).json({ error: message });
-    }
-  });
-
-  // Stateless PostgreSQL-backed multiplayer endpoints
-  app.post('/api/mp/rooms', async (req, res) => {
-    try {
-      const result = await createMultiplayerRoom(req.body?.name);
-      res.status(201).json(result);
-    } catch (error) {
-      handleMpError(res, error, 'Gagal membuat room multiplayer.');
-    }
-  });
-
-  app.post('/api/mp/rooms/join', async (req, res) => {
-    try {
-      const result = await joinMultiplayerRoom(req.body?.roomId, req.body?.name);
-      res.json(result);
-    } catch (error) {
-      handleMpError(res, error, 'Gagal bergabung ke room multiplayer.');
-    }
-  });
-
-  app.get('/api/mp/rooms/:roomId/state', async (req, res) => {
-    try {
-      const playerToken = extractPlayerToken(req);
-      const sinceSeq = Number(req.query.sinceSeq) || 0;
-      const state = await syncMultiplayerRoomState(req.params.roomId, playerToken, sinceSeq);
-      res.json(state);
-    } catch (error) {
-      handleMpError(res, error, 'Gagal menyinkronkan status room.');
-    }
-  });
-
-  app.post('/api/mp/rooms/:roomId/action', async (req, res) => {
-    try {
-      const playerToken = extractPlayerToken(req);
-      const action = req.body?.action as MultiplayerAction | undefined;
-      const sinceSeq = Number(req.body?.sinceSeq) || 0;
-
-      if (!action || typeof action !== 'object' || typeof action.type !== 'string') {
-        res.status(400).json({ error: 'Aksi multiplayer tidak valid.' });
-        return;
-      }
-
-      const state = await executeMultiplayerAction(
-        req.params.roomId,
-        playerToken,
-        action,
-        sinceSeq,
-      );
-      res.json(state);
-    } catch (error) {
-      handleMpError(res, error, 'Gagal memproses aksi multiplayer.');
-    }
-  });
-
-  app.post('/api/mp/rooms/:roomId/leave', async (req, res) => {
-    try {
-      const playerToken = extractPlayerToken(req);
-      await leaveMultiplayerRoom(req.params.roomId, playerToken);
-      res.json({ ok: true });
-    } catch (error) {
-      handleMpError(res, error, 'Gagal keluar dari room.');
     }
   });
 

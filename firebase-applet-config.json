@@ -3,6 +3,7 @@
   "appId": "1:738514570271:web:c6451fb8ebad007c72d92a",
   "apiKey": "AIzaSyC5AGRix8e5ULN9jugiNmYdFeZgoK1-nVw",
   "authDomain": "unique-poet-0vvcq.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-studiomorse-84dc33ba-d1f5-4b43-9a27-353e09cd1f52",
   "storageBucket": "unique-poet-0vvcq.firebasestorage.app",
   "messagingSenderId": "738514570271",
   "measurementId": "",

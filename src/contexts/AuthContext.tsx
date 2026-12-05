@@ -125,6 +125,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         return;
       }
+      if (code === 'auth/unauthorized-domain') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : '';
+        setAuthError(
+          `Domain "${host}" belum diizinkan untuk login Google. Tambahkan "${host}" di Firebase Console → Authentication → Settings → Authorized domains.`,
+        );
+        return;
+      }
+      if (code === 'auth/popup-blocked') {
+        setAuthError('Jendela login diblokir browser. Izinkan pop-up lalu coba lagi.');
+        return;
+      }
       setAuthError('Gagal masuk dengan akun Google. Coba lagi.');
     }
   }, []);

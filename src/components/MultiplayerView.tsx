@@ -4,6 +4,7 @@ import {
   Copy,
   Check,
   LogOut,
+  LogIn,
   Send,
   Swords,
   MessageSquare,
@@ -16,7 +17,6 @@ import {
   Link2,
   ArrowRight,
   Delete,
-  RefreshCw,
 } from 'lucide-react';
 import {
   getUnitDurationMs,
@@ -26,15 +26,31 @@ import {
   REVERSE_MORSE_MAP,
 } from '../data/morseData';
 import { AudioSettings, morseAudio, playQuickMorseString } from '../utils/morseAudio';
+import { useAuth } from '../contexts/AuthContext';
 import {
-  CreateOrJoinResponse,
+  ChatMessage,
   DuelType,
-  MultiplayerAction,
+  RoomDoc,
   RoomMode,
-  RoomSnapshot,
-  RoomSyncResponse,
   SignalPulse,
 } from '../types/multiplayer';
+import {
+  advanceDuelRound,
+  createFirestoreRoom,
+  joinFirestoreRoom,
+  leaveFirestoreRoom,
+  resetDuelMatch,
+  RoomBusinessError,
+  sendRoomChatMessage,
+  sendRoomSignalTap,
+  startDuelMatch,
+  submitDuelAnswer,
+  subscribeToMessages,
+  subscribeToRoom,
+  subscribeToSignals,
+  switchRoomMode,
+  updateLiveBuffer,
+} from '../services/firestoreMultiplayer';
 import { TelegraphKeyPad } from './TelegraphKeyPad';
 
 interface MultiplayerViewProps {
@@ -43,8 +59,6 @@ interface MultiplayerViewProps {
   onClearInitialRoomCode?: () => void;
 }
 
-type SyncStatus = 'idle' | 'synced' | 'syncing' | 'error';
-
 const NICKNAME_STORAGE_KEY = 'studio-morse-nickname';
 
 export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
@@ -52,6 +66,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   initialRoomCode,
   onClearInitialRoomCode,
 }) => {
+  const { user, authLoading, signInWithGoogle } = useAuth();
+
   const [nickname, setNickname] = useState<string>(() => {
     try {
       return localStorage.getItem(NICKNAME_STORAGE_KEY) || '';
@@ -61,11 +77,11 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   });
   const [joinCode, setJoinCode] = useState<string>(initialRoomCode ?? '');
   const [lobbyAction, setLobbyAction] = useState<'create' | 'join' | null>(null);
-  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [playerId, setPlayerId] = useState<string | null>(null);
-  const [room, setRoom] = useState<RoomSnapshot | null>(null);
+  const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
+  const [room, setRoom] = useState<RoomDoc | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [muteOpponentAudio, setMuteOpponentAudio] = useState(false);
   const [copiedType, setCopiedType] = useState<'id' | 'link' | null>(null);
 
@@ -79,22 +95,9 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   const [isLocalKeyDown, setIsLocalKeyDown] = useState(false);
   const [remoteFlashLit, setRemoteFlashLit] = useState(false);
 
-  // Guest session token kept strictly in memory (never persisted to storage)
-  const playerTokenRef = useRef<string | null>(null);
-  const playerIdRef = useRef<string | null>(null);
-  playerIdRef.current = playerId;
-
-  const activeRoomIdRef = useRef<string | null>(null);
-  activeRoomIdRef.current = room?.roomId ?? null;
-  const playerCountRef = useRef<number>(0);
-  playerCountRef.current = room?.players.length ?? 0;
-
-  const lastSeqRef = useRef<number>(0);
-  const lastPlayedSignalSeqRef = useRef<number>(0);
-  const sessionGenRef = useRef<number>(0);
-  const pollTimerRef = useRef<number | null>(null);
-  const syncInFlightRef = useRef<boolean>(false);
-  const consecutiveFailuresRef = useRef<number>(0);
+  const signalSeqRef = useRef<number>(1);
+  const roomJoinedAtMsRef = useRef<number>(0);
+  const playedSignalIdsRef = useRef<Set<string>>(new Set());
   const signalTimersRef = useRef<number[]>([]);
   const bufferDebounceRef = useRef<number | null>(null);
   const prevSentBufferRef = useRef<string>('');
@@ -115,10 +118,19 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   }, [initialRoomCode]);
 
   useEffect(() => {
+    if (user && !nickname) {
+      const first = user.displayName?.trim().split(/\s+/)[0] || '';
+      if (first) {
+        setNickname(first.slice(0, 24));
+      }
+    }
+  }, [nickname, user]);
+
+  useEffect(() => {
     try {
       localStorage.setItem(NICKNAME_STORAGE_KEY, nickname);
     } catch {
-      // Ignore storage errors
+      // Ignore
     }
   }, [nickname]);
 
@@ -130,75 +142,20 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     setRemoteFlashLit(false);
   }, []);
 
-  const clearPollingTimer = useCallback(() => {
-    if (pollTimerRef.current !== null) {
-      window.clearTimeout(pollTimerRef.current);
-      pollTimerRef.current = null;
-    }
-  }, []);
-
-  const scheduleOpponentSignals = useCallback((signals: SignalPulse[]) => {
-    const myId = playerIdRef.current;
-    if (!myId || signals.length === 0) return;
-
-    const fresh = signals.filter(
-      (s) => s.playerId !== myId && s.seq > lastPlayedSignalSeqRef.current,
-    );
-    if (fresh.length === 0) return;
-
-    const maxSeq = fresh[fresh.length - 1].seq;
-    lastPlayedSignalSeqRef.current = Math.max(lastPlayedSignalSeqRef.current, maxSeq);
-
-    // Cap burst playback after background return so audio doesn't backlog
-    const toPlay = fresh.slice(-12);
-    const unitMs = getUnitDurationMs(audioRef.current.wpm);
-    const remoteFreq = Math.max(360, audioRef.current.frequency - 140);
-
-    let offsetMs = 0;
-    for (const sig of toPlay) {
-      const dur = sig.symbol === '-' ? unitMs * 3 : unitMs;
-      const startTimer = window.setTimeout(() => {
-        if (unmountedRef.current || !activeRoomIdRef.current) return;
-        setRemoteFlashLit(true);
-        if (!muteRef.current) {
-          morseAudio.playTonePulse(dur, remoteFreq, audioRef.current.volume);
-        }
-      }, offsetMs);
-
-      const endTimer = window.setTimeout(() => {
-        if (unmountedRef.current) return;
-        setRemoteFlashLit(false);
-      }, offsetMs + dur);
-
-      signalTimersRef.current.push(startTimer, endTimer);
-      offsetMs += dur + unitMs;
-    }
-
-    // Prune completed timer references periodically
-    if (signalTimersRef.current.length > 60) {
-      signalTimersRef.current = signalTimersRef.current.slice(-30);
-    }
-  }, []);
-
-  const resetToLobby = useCallback(
+  const resetRoomState = useCallback(
     (message?: string) => {
-      sessionGenRef.current += 1;
-      clearPollingTimer();
       clearSignalTimers();
       if (bufferDebounceRef.current !== null) {
         window.clearTimeout(bufferDebounceRef.current);
         bufferDebounceRef.current = null;
       }
-      playerTokenRef.current = null;
-      lastSeqRef.current = 0;
-      lastPlayedSignalSeqRef.current = 0;
-      consecutiveFailuresRef.current = 0;
+      playedSignalIdsRef.current.clear();
       prevSentBufferRef.current = '';
       lastPlayedDuelRoundRef.current = 0;
       morseAudio.stopRemoteTone();
+      setActiveRoomId(null);
       setRoom(null);
-      setPlayerId(null);
-      setSyncStatus('idle');
+      setMessages([]);
       setIsLocalKeyDown(false);
       setChatBuffer('');
       setChatMorseStream('');
@@ -207,201 +164,133 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         setErrorMsg(message);
       }
     },
-    [clearPollingTimer, clearSignalTimers],
+    [clearSignalTimers],
   );
 
-  const applySyncResponse = useCallback(
-    (data: RoomSyncResponse, expectedGen: number) => {
-      if (unmountedRef.current || expectedGen !== sessionGenRef.current) return;
-      consecutiveFailuresRef.current = 0;
-      setSyncStatus('synced');
-      setErrorMsg(null);
-      lastSeqRef.current = Math.max(lastSeqRef.current, data.latestSeq);
-      setRoom(data.room);
-      if (Array.isArray(data.signals) && data.signals.length > 0) {
-        scheduleOpponentSignals(data.signals);
-      }
-    },
-    [scheduleOpponentSignals],
-  );
-
-  const syncRoomOnce = useCallback(async () => {
-    const roomId = activeRoomIdRef.current;
-    const token = playerTokenRef.current;
-    if (!roomId || !token || syncInFlightRef.current || unmountedRef.current) return;
-
-    const gen = sessionGenRef.current;
-    syncInFlightRef.current = true;
-    try {
-      const res = await fetch(
-        `/api/mp/rooms/${encodeURIComponent(roomId)}/state?sinceSeq=${lastSeqRef.current}`,
-        {
-          method: 'GET',
-          headers: { Authorization: `Bearer ${token}` },
-          cache: 'no-store',
-        },
+  const scheduleOpponentSignals = useCallback(
+    (pulses: SignalPulse[], myUid: string) => {
+      const fresh = pulses.filter(
+        (p) =>
+          p.senderId !== myUid &&
+          !playedSignalIdsRef.current.has(p.id) &&
+          p.createdAtMs >= roomJoinedAtMsRef.current - 1500,
       );
 
-      if (unmountedRef.current || gen !== sessionGenRef.current) return;
-
-      if (res.status === 401 || res.status === 404) {
-        let serverMsg = 'Sesi room telah berakhir.';
-        try {
-          const errBody = (await res.json()) as { error?: string };
-          if (errBody.error) serverMsg = errBody.error;
-        } catch {
-          // Ignore parse error
-        }
-        resetToLobby(serverMsg);
-        return;
+      for (const p of pulses) {
+        playedSignalIdsRef.current.add(p.id);
+      }
+      if (playedSignalIdsRef.current.size > 120) {
+        const recent = new Set(pulses.map((p) => p.id));
+        playedSignalIdsRef.current = recent;
       }
 
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
+      if (fresh.length === 0) return;
+
+      const toPlay = fresh.slice(-10);
+      const unitMs = getUnitDurationMs(audioRef.current.wpm);
+      const remoteFreq = Math.max(360, audioRef.current.frequency - 140);
+
+      let offsetMs = 0;
+      for (const sig of toPlay) {
+        const dur = sig.symbol === '-' ? unitMs * 3 : unitMs;
+        const startTimer = window.setTimeout(() => {
+          if (unmountedRef.current) return;
+          setRemoteFlashLit(true);
+          if (!muteRef.current) {
+            morseAudio.playTonePulse(dur, remoteFreq, audioRef.current.volume);
+          }
+        }, offsetMs);
+
+        const endTimer = window.setTimeout(() => {
+          if (unmountedRef.current) return;
+          setRemoteFlashLit(false);
+        }, offsetMs + dur);
+
+        signalTimersRef.current.push(startTimer, endTimer);
+        offsetMs += dur + unitMs;
       }
-
-      const data = (await res.json()) as RoomSyncResponse;
-      applySyncResponse(data, gen);
-    } catch {
-      if (unmountedRef.current || gen !== sessionGenRef.current) return;
-      consecutiveFailuresRef.current += 1;
-      setSyncStatus(consecutiveFailuresRef.current >= 3 ? 'error' : 'syncing');
-    } finally {
-      syncInFlightRef.current = false;
-    }
-  }, [applySyncResponse, resetToLobby]);
-
-  useEffect(() => {
-    const activeRoomId = room?.roomId;
-    if (!activeRoomId || !playerTokenRef.current) {
-      clearPollingTimer();
-      return;
-    }
-
-    let cancelled = false;
-
-    const scheduleNext = () => {
-      if (cancelled || unmountedRef.current) return;
-      clearPollingTimer();
-      if (document.visibilityState === 'hidden') return;
-
-      const delayMs = playerCountRef.current >= 2 ? 450 : 1400;
-      pollTimerRef.current = window.setTimeout(async () => {
-        if (cancelled || unmountedRef.current) return;
-        await syncRoomOnce();
-        scheduleNext();
-      }, delayMs);
-    };
-
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        void syncRoomOnce().then(() => {
-          if (!cancelled) scheduleNext();
-        });
-      } else {
-        clearPollingTimer();
-      }
-    };
-
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    scheduleNext();
-
-    return () => {
-      cancelled = true;
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      clearPollingTimer();
-    };
-  }, [clearPollingTimer, room?.roomId, syncRoomOnce]);
+    },
+    [],
+  );
 
   useEffect(() => {
     unmountedRef.current = false;
-
-    const sendLeaveBeacon = () => {
-      const roomId = activeRoomIdRef.current;
-      const token = playerTokenRef.current;
-      if (!roomId || !token) return;
-      try {
-        navigator.sendBeacon(
-          `/api/mp/rooms/${encodeURIComponent(roomId)}/leave`,
-          new Blob([JSON.stringify({ playerToken: token })], { type: 'application/json' }),
-        );
-      } catch {
-        // Ignore beacon errors
-      }
-    };
-
-    window.addEventListener('beforeunload', sendLeaveBeacon);
     return () => {
       unmountedRef.current = true;
-      window.removeEventListener('beforeunload', sendLeaveBeacon);
-      clearPollingTimer();
       clearSignalTimers();
       if (bufferDebounceRef.current !== null) {
         window.clearTimeout(bufferDebounceRef.current);
       }
       morseAudio.stopRemoteTone();
-      sendLeaveBeacon();
     };
-  }, [clearPollingTimer, clearSignalTimers]);
+  }, [clearSignalTimers]);
 
-  const sendAction = useCallback(
-    async (action: MultiplayerAction): Promise<boolean> => {
-      const roomId = activeRoomIdRef.current;
-      const token = playerTokenRef.current;
-      if (!roomId || !token) return false;
+  // Real-time Firestore listeners (only attached while authenticated & inside a room)
+  useEffect(() => {
+    if (!user?.uid || !activeRoomId) return;
 
-      const gen = sessionGenRef.current;
-      try {
-        const res = await fetch(`/api/mp/rooms/${encodeURIComponent(roomId)}/action`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({
-            action,
-            sinceSeq: lastSeqRef.current,
-          }),
-        });
+    const uid = user.uid;
+    let disposed = false;
 
-        if (unmountedRef.current || gen !== sessionGenRef.current) return false;
-
-        if (res.status === 401 || res.status === 404) {
-          let serverMsg = 'Sesi room telah berakhir.';
-          try {
-            const errBody = (await res.json()) as { error?: string };
-            if (errBody.error) serverMsg = errBody.error;
-          } catch {
-            // Ignore
-          }
-          resetToLobby(serverMsg);
-          return false;
+    const unsubRoom = subscribeToRoom(
+      activeRoomId,
+      (nextRoom) => {
+        if (disposed) return;
+        if (!nextRoom) {
+          resetRoomState('Room telah berakhir karena semua pemain keluar.');
+          return;
         }
-
-        if (!res.ok) {
-          let errText = 'Aksi gagal diproses. Silakan coba lagi.';
-          try {
-            const errBody = (await res.json()) as { error?: string };
-            if (errBody.error) errText = errBody.error;
-          } catch {
-            // Ignore
-          }
-          setErrorMsg(errText);
-          return false;
+        if (nextRoom.hostId !== uid && nextRoom.guestId !== uid) {
+          resetRoomState('Sesi Anda di room ini telah berakhir.');
+          return;
         }
+        setRoom(nextRoom);
+      },
+      () => {
+        if (!disposed) {
+          setErrorMsg('Koneksi sinkronisasi room terganggu. Memuat ulang...');
+        }
+      },
+    );
 
-        const data = (await res.json()) as RoomSyncResponse;
-        applySyncResponse(data, gen);
-        return true;
-      } catch {
-        if (unmountedRef.current || gen !== sessionGenRef.current) return false;
-        setSyncStatus('syncing');
-        setErrorMsg('Gangguan jaringan sementara. Mencoba menyinkronkan...');
-        return false;
-      }
-    },
-    [applySyncResponse, resetToLobby],
-  );
+    const unsubMessages = subscribeToMessages(
+      activeRoomId,
+      (nextMessages) => {
+        if (!disposed) {
+          setMessages(nextMessages);
+        }
+      },
+      () => {
+        // Non-fatal; room listener handles critical errors
+      },
+    );
+
+    const unsubSignals = subscribeToSignals(
+      activeRoomId,
+      (pulses) => {
+        if (!disposed) {
+          scheduleOpponentSignals(pulses, uid);
+        }
+      },
+      () => {
+        // Non-fatal
+      },
+    );
+
+    return () => {
+      disposed = true;
+      unsubRoom();
+      unsubMessages();
+      unsubSignals();
+    };
+  }, [activeRoomId, resetRoomState, scheduleOpponentSignals, user?.uid]);
+
+  // Leave room gracefully if user signs out
+  useEffect(() => {
+    if (!user && activeRoomId) {
+      resetRoomState();
+    }
+  }, [activeRoomId, resetRoomState, user]);
 
   useEffect(() => {
     if (!room || room.mode !== 'duel' || room.duel.status !== 'playing') {
@@ -422,14 +311,50 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     }
   }, [audioSettings, room]);
 
-  const me = useMemo(
-    () => room?.players.find((p) => p.id === playerId) ?? null,
-    [playerId, room],
-  );
-  const opponent = useMemo(
-    () => room?.players.find((p) => p.id !== playerId) ?? null,
-    [playerId, room],
-  );
+  const isHost = Boolean(user?.uid && room && room.hostId === user.uid);
+
+  const me = useMemo(() => {
+    if (!room || !user?.uid) return null;
+    if (room.hostId === user.uid) {
+      return {
+        id: room.hostId,
+        name: room.hostName,
+        score: room.hostScore,
+        liveBuffer: room.hostLiveBuffer,
+      };
+    }
+    if (room.guestId === user.uid) {
+      return {
+        id: room.guestId,
+        name: room.guestName,
+        score: room.guestScore,
+        liveBuffer: room.guestLiveBuffer,
+      };
+    }
+    return null;
+  }, [room, user?.uid]);
+
+  const opponent = useMemo(() => {
+    if (!room || !user?.uid) return null;
+    if (room.hostId === user.uid) {
+      return room.guestId
+        ? {
+            id: room.guestId,
+            name: room.guestName,
+            score: room.guestScore,
+            liveBuffer: room.guestLiveBuffer,
+          }
+        : null;
+    }
+    return {
+      id: room.hostId,
+      name: room.hostName,
+      score: room.hostScore,
+      liveBuffer: room.hostLiveBuffer,
+    };
+  }, [room, user?.uid]);
+
+  const playerCount = room ? (room.guestId ? 2 : 1) : 0;
 
   const combinedChatMorse = useMemo(() => {
     const base = chatMorseStream.trimEnd();
@@ -442,8 +367,9 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     [combinedChatMorse],
   );
 
+  // Debounce live draft buffer writes (>= 1s) to respect Firestore quota efficiency
   useEffect(() => {
-    if (!room || room.mode !== 'chat') {
+    if (!room || !activeRoomId || room.mode !== 'chat') {
       prevSentBufferRef.current = '';
       if (bufferDebounceRef.current !== null) {
         window.clearTimeout(bufferDebounceRef.current);
@@ -459,49 +385,28 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     }
     bufferDebounceRef.current = window.setTimeout(() => {
       bufferDebounceRef.current = null;
-      void sendAction({ type: 'signal:buffer', buffer: combinedChatMorse });
-    }, 240);
-  }, [combinedChatMorse, room, sendAction]);
-
-  const enterRoomSession = (data: CreateOrJoinResponse) => {
-    sessionGenRef.current += 1;
-    clearSignalTimers();
-    playerTokenRef.current = data.playerToken;
-    lastSeqRef.current = data.latestSeq;
-    lastPlayedSignalSeqRef.current = data.latestSeq;
-    consecutiveFailuresRef.current = 0;
-    prevSentBufferRef.current = '';
-    setErrorMsg(null);
-    setPlayerId(data.playerId);
-    setRoom(data.room);
-    setSyncStatus('synced');
-    setChatBuffer('');
-    setChatMorseStream('');
-    setDuelTapBuffer('');
-    onClearInitialRoomCodeRef.current?.();
-  };
+      void updateLiveBuffer(activeRoomId, isHost, combinedChatMorse).catch(() => {});
+    }, 1000);
+  }, [activeRoomId, combinedChatMorse, isHost, room]);
 
   const handleCreateRoom = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (lobbyAction) return;
+    if (!user?.uid || lobbyAction) return;
     setErrorMsg(null);
     setLobbyAction('create');
 
     try {
-      const res = await fetch('/api/mp/rooms', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: nickname.trim() || 'Pemain 1' }),
-      });
-
-      const body = (await res.json()) as Partial<CreateOrJoinResponse> & { error?: string };
-      if (!res.ok || !body.playerToken || !body.room || !body.playerId) {
-        setErrorMsg(body.error || 'Gagal membuat ID Room. Silakan coba lagi.');
-        return;
+      const createdId = await createFirestoreRoom(user.uid, nickname || user.displayName || 'Pemain 1');
+      roomJoinedAtMsRef.current = Date.now();
+      playedSignalIdsRef.current.clear();
+      setActiveRoomId(createdId);
+      onClearInitialRoomCodeRef.current?.();
+    } catch (err) {
+      if (err instanceof RoomBusinessError) {
+        setErrorMsg(err.message);
+      } else {
+        setErrorMsg('Gagal membuat ID Room. Pastikan akun terverifikasi dan koneksi stabil.');
       }
-      enterRoomSession(body as CreateOrJoinResponse);
-    } catch {
-      setErrorMsg('Tidak dapat menghubungi server. Periksa koneksi internet Anda lalu coba lagi.');
     } finally {
       setLobbyAction(null);
     }
@@ -509,7 +414,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
   const handleJoinRoom = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (lobbyAction) return;
+    if (!user?.uid || lobbyAction) return;
     setErrorMsg(null);
 
     const cleaned = joinCode.trim().toUpperCase();
@@ -520,44 +425,32 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
     setLobbyAction('join');
     try {
-      const res = await fetch('/api/mp/rooms/join', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          roomId: cleaned,
-          name: nickname.trim() || 'Pemain 2',
-        }),
-      });
-
-      const body = (await res.json()) as Partial<CreateOrJoinResponse> & { error?: string };
-      if (!res.ok || !body.playerToken || !body.room || !body.playerId) {
-        setErrorMsg(body.error || 'Gagal bergabung ke ID Room tersebut.');
-        return;
+      const joinedId = await joinFirestoreRoom(
+        user.uid,
+        cleaned,
+        nickname || user.displayName || 'Pemain 2',
+      );
+      roomJoinedAtMsRef.current = Date.now();
+      playedSignalIdsRef.current.clear();
+      setActiveRoomId(joinedId);
+      onClearInitialRoomCodeRef.current?.();
+    } catch (err) {
+      if (err instanceof RoomBusinessError) {
+        setErrorMsg(err.message);
+      } else {
+        setErrorMsg('Gagal bergabung ke room. Periksa ID Room dan koneksi Anda.');
       }
-      enterRoomSession(body as CreateOrJoinResponse);
-    } catch {
-      setErrorMsg('Tidak dapat menghubungi server. Periksa koneksi internet Anda lalu coba lagi.');
     } finally {
       setLobbyAction(null);
     }
   };
 
-  const handleLeaveRoom = () => {
-    const roomId = activeRoomIdRef.current;
-    const token = playerTokenRef.current;
-    resetToLobby();
-
-    if (roomId && token) {
-      void fetch(`/api/mp/rooms/${encodeURIComponent(roomId)}/leave`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ playerToken: token }),
-      }).catch(() => {
-        // Ignore network errors during leave
-      });
+  const handleLeaveRoom = async () => {
+    const targetRoomId = activeRoomId;
+    const uid = user?.uid;
+    resetRoomState();
+    if (targetRoomId && uid) {
+      await leaveFirestoreRoom(uid, targetRoomId).catch(() => {});
     }
   };
 
@@ -572,60 +465,82 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
       setCopiedType(type);
       window.setTimeout(() => setCopiedType(null), 1600);
     } catch {
-      // Ignore clipboard failures
+      // Ignore clipboard error
     }
   };
 
+  const emitTapPulse = useCallback(
+    (sym: '.' | '-') => {
+      if (!activeRoomId || !user?.uid) return;
+      const nextSeq = signalSeqRef.current++;
+      void sendRoomSignalTap(activeRoomId, user.uid, sym, nextSeq).catch(() => {});
+    },
+    [activeRoomId, user?.uid],
+  );
+
   const handleSendMorseChat = () => {
-    if (!combinedChatMorse.trim()) return;
+    if (!activeRoomId || !user?.uid || !me || !combinedChatMorse.trim()) return;
     if (bufferDebounceRef.current !== null) {
       window.clearTimeout(bufferDebounceRef.current);
       bufferDebounceRef.current = null;
     }
     prevSentBufferRef.current = '';
-    void sendAction({
-      type: 'chat:send',
-      morse: combinedChatMorse.trim(),
-      text: decodedChatDraft.text.trim() || '—',
-    });
+    const morseToSend = combinedChatMorse.trim();
+    const textToSend = decodedChatDraft.text.trim() || '—';
     setChatBuffer('');
     setChatMorseStream('');
+    void sendRoomChatMessage(
+      activeRoomId,
+      user.uid,
+      me.name,
+      isHost,
+      morseToSend,
+      textToSend,
+    ).catch(() => {
+      setErrorMsg('Gagal mengirim pesan. Coba lagi.');
+    });
   };
 
   const handleSendQuickTextChat = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!activeRoomId || !user?.uid || !me) return;
     const cleaned = quickTextInput.trim();
     if (!cleaned) return;
     const parsed = parseTextToMorseTokens(cleaned);
-    void sendAction({
-      type: 'chat:send',
-      morse: parsed.morseString,
-      text: cleaned.toUpperCase(),
-    });
     setQuickTextInput('');
+    void sendRoomChatMessage(
+      activeRoomId,
+      user.uid,
+      me.name,
+      isHost,
+      parsed.morseString,
+      cleaned.toUpperCase(),
+    ).catch(() => {
+      setErrorMsg('Gagal mengirim pesan teks. Coba lagi.');
+    });
   };
 
   const handleDuelTapSymbol = useCallback(
     (sym: MorseSymbol) => {
-      if (!room || room.duel.status !== 'playing') return;
+      if (!room || !activeRoomId || !user?.uid || room.duel.status !== 'playing') return;
       const next = duelTapBuffer + sym;
       setDuelTapBuffer(next);
       if (next === room.duel.targetCode) {
-        void sendAction({ type: 'duel:submitAnswer', answer: next });
+        void submitDuelAnswer(activeRoomId, user.uid, next).catch(() => {});
       }
     },
-    [duelTapBuffer, room, sendAction],
+    [activeRoomId, duelTapBuffer, room, user?.uid],
   );
 
   const handleDuelSubmitTap = () => {
-    if (!duelTapBuffer) return;
-    void sendAction({ type: 'duel:submitAnswer', answer: duelTapBuffer });
+    if (!activeRoomId || !user?.uid || !duelTapBuffer) return;
+    void submitDuelAnswer(activeRoomId, user.uid, duelTapBuffer).catch(() => {});
   };
 
   const remoteFreq = Math.max(360, audioSettings.frequency - 140);
 
   // --- LOBBY VIEW ---
-  if (!room) {
+  if (!activeRoomId || !room) {
     return (
       <div className="space-y-6">
         {errorMsg && (
@@ -644,86 +559,114 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   Lobi Koneksi 1v1 (ID Room)
                 </h2>
                 <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
-                  Buat ID Room baru atau masukkan kode dari teman untuk bermain bersama.
+                  Buat ID Room baru atau masukkan kode dari teman untuk terhubung langsung.
                 </p>
               </div>
               <span className="font-mono text-xs text-[var(--ink-secondary)]">
-                {lobbyAction ? '▲ Menghubungkan...' : '● Siap Terhubung'}
+                {authLoading
+                  ? '▲ Memeriksa akun...'
+                  : !user
+                    ? '● Perlu Masuk Google'
+                    : lobbyAction
+                      ? '▲ Menghubungkan...'
+                      : '● Siap Terhubung'}
               </span>
             </div>
 
-            <div>
-              <label
-                htmlFor="mp-nickname"
-                className="block text-xs font-medium text-[var(--ink-secondary)]"
-              >
-                Nama Panggilan Anda
-              </label>
-              <input
-                id="mp-nickname"
-                type="text"
-                maxLength={24}
-                value={nickname}
-                onChange={(e) => setNickname(e.target.value)}
-                placeholder="Misal: Operator Budi"
-                className="mt-2 h-11 w-full rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--border-strong)] focus:bg-[var(--bg-panel)] focus:outline-none"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 gap-px border border-[var(--border-hairline)] bg-[var(--border-hairline)] sm:grid-cols-2">
-              <form
-                onSubmit={handleCreateRoom}
-                className="flex flex-col justify-between bg-[var(--bg-canvas)] p-5"
-              >
-                <div>
-                  <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
-                    Buat Room Baru
-                  </h3>
-                  <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
-                    Menghasilkan ID Room 6 karakter untuk mengundang 1 lawan.
-                  </p>
-                </div>
+            {!authLoading && !user ? (
+              <div className="space-y-4 border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6">
+                <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
+                  Masuk untuk Bermain Multiplayer 1v1
+                </h3>
+                <p className="text-xs leading-relaxed text-[var(--ink-secondary)]">
+                  Masuk dengan Akun Google agar dapat membuat ID Room, mengirim sinyal telegraf
+                  real-time, dan bertanding duel 1v1 dengan aman di perangkat mana pun.
+                </p>
                 <button
-                  type="submit"
-                  disabled={lobbyAction !== null}
-                  className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[4px] bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                  type="button"
+                  onClick={() => void signInWithGoogle()}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[4px] bg-[var(--accent)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)]"
                 >
-                  <Users className="h-4 w-4" aria-hidden="true" />
-                  <span>{lobbyAction === 'create' ? 'Membuat Room...' : 'Buat ID Room'}</span>
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  <span>Masuk dengan Google</span>
                 </button>
-              </form>
-
-              <form
-                onSubmit={handleJoinRoom}
-                className="flex flex-col justify-between bg-[var(--bg-canvas)] p-5"
-              >
+              </div>
+            ) : (
+              <>
                 <div>
                   <label
-                    htmlFor="mp-room-id"
-                    className="block text-sm font-semibold text-[var(--ink-primary)]"
+                    htmlFor="mp-nickname"
+                    className="block text-xs font-medium text-[var(--ink-secondary)]"
                   >
-                    Gabung Pakai ID Room
+                    Nama Panggilan Anda
                   </label>
                   <input
-                    id="mp-room-id"
+                    id="mp-nickname"
                     type="text"
-                    maxLength={12}
-                    value={joinCode}
-                    onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-                    placeholder="Contoh: A7K9M2"
-                    className="mt-2.5 h-10 w-full rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3 font-mono text-sm font-semibold tracking-widest text-[var(--ink-primary)] uppercase placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case focus:border-[var(--border-strong)] focus:outline-none"
+                    maxLength={24}
+                    value={nickname}
+                    onChange={(e) => setNickname(e.target.value)}
+                    placeholder="Misal: Operator Budi"
+                    className="mt-2 h-11 w-full rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--border-strong)] focus:bg-[var(--bg-panel)] focus:outline-none"
                   />
                 </div>
-                <button
-                  type="submit"
-                  disabled={lobbyAction !== null}
-                  className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-panel)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-recessed)] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <span>{lobbyAction === 'join' ? 'Bergabung...' : 'Gabung Room'}</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              </form>
-            </div>
+
+                <div className="grid grid-cols-1 gap-px border border-[var(--border-hairline)] bg-[var(--border-hairline)] sm:grid-cols-2">
+                  <form
+                    onSubmit={handleCreateRoom}
+                    className="flex flex-col justify-between bg-[var(--bg-canvas)] p-5"
+                  >
+                    <div>
+                      <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
+                        Buat Room Baru
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
+                        Menghasilkan ID Room 6 karakter untuk mengundang 1 lawan.
+                      </p>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={authLoading || !user || lobbyAction !== null}
+                      className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[4px] bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Users className="h-4 w-4" aria-hidden="true" />
+                      <span>{lobbyAction === 'create' ? 'Membuat Room...' : 'Buat ID Room'}</span>
+                    </button>
+                  </form>
+
+                  <form
+                    onSubmit={handleJoinRoom}
+                    className="flex flex-col justify-between bg-[var(--bg-canvas)] p-5"
+                  >
+                    <div>
+                      <label
+                        htmlFor="mp-room-id"
+                        className="block text-sm font-semibold text-[var(--ink-primary)]"
+                      >
+                        Gabung Pakai ID Room
+                      </label>
+                      <input
+                        id="mp-room-id"
+                        type="text"
+                        maxLength={6}
+                        value={joinCode}
+                        onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                        placeholder="Contoh: A7K9M2"
+                        className="mt-2.5 h-10 w-full rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3 font-mono text-sm font-semibold tracking-widest text-[var(--ink-primary)] uppercase placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case focus:border-[var(--border-strong)] focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={authLoading || !user || lobbyAction !== null}
+                      className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-panel)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-recessed)] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <span>{lobbyAction === 'join' ? 'Bergabung...' : 'Gabung Room'}</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </form>
+                </div>
+              </>
+            )}
           </section>
 
           {/* Right Guide Pane (5 cols) */}
@@ -743,11 +686,11 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               </li>
               <li className="py-3.5">
                 <div className="font-mono text-xs font-semibold text-[var(--accent)]">
-                  02. Sinyal &amp; Audio Telegraf
+                  02. Sinyal &amp; Audio Real-Time
                 </div>
                 <p className="mt-1 text-xs leading-relaxed">
-                  Setiap ketukan sakelar telegraf lawan memancarkan bunyi nada dan lampu indikator
-                  secara otomatis di perangkat Anda.
+                  Setiap ketukan sakelar telegraf lawan langsung memancarkan bunyi nada dan lampu
+                  indikator di layar Anda.
                 </p>
               </li>
               <li className="pt-3.5">
@@ -767,7 +710,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   }
 
   // --- ACTIVE ROOM VIEW ---
-  const mySubmission = me ? room.duel.lastSubmissionBy[me.id] : undefined;
+  const myWrongAnswer = isHost ? room.duel.hostWrongAnswer : room.duel.guestWrongAnswer;
   const parsedOpponentBuffer = opponent?.liveBuffer
     ? parseMorseToText(opponent.liveBuffer).text
     : '';
@@ -786,25 +729,9 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         <div className="flex flex-wrap items-center gap-4">
           <div>
             <div className="flex items-center gap-2 font-mono text-[11px] text-[var(--ink-muted)]">
-              <span>
-                ID Room · {room.players.length} / 2 Pemain
-              </span>
+              <span>ID Room · {playerCount} / 2 Pemain</span>
               <span>·</span>
-              <span
-                className={
-                  syncStatus === 'error'
-                    ? 'text-[var(--status-err-text)]'
-                    : syncStatus === 'syncing'
-                      ? 'text-[var(--accent)]'
-                      : 'text-[var(--status-ok-text)]'
-                }
-              >
-                {syncStatus === 'error'
-                  ? 'Gangguan jaringan'
-                  : syncStatus === 'syncing'
-                    ? 'Menyinkronkan...'
-                    : 'Tersinkron'}
-              </span>
+              <span className="text-[var(--status-ok-text)]">Terhubung</span>
             </div>
             <div className="font-mono text-xl font-bold tracking-widest text-[var(--ink-primary)]">
               {room.roomId}
@@ -814,7 +741,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => handleCopyInvite('id')}
+              onClick={() => void handleCopyInvite('id')}
               className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
             >
               {copiedType === 'id' ? (
@@ -832,7 +759,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
             <button
               type="button"
-              onClick={() => handleCopyInvite('link')}
+              onClick={() => void handleCopyInvite('link')}
               className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
             >
               {copiedType === 'link' ? (
@@ -847,17 +774,6 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 </>
               )}
             </button>
-
-            {syncStatus === 'error' && (
-              <button
-                type="button"
-                onClick={() => void syncRoomOnce()}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-[var(--status-err-text)]"
-              >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Coba Lagi</span>
-              </button>
-            )}
           </div>
         </div>
 
@@ -865,7 +781,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           <div className="inline-flex border border-[var(--border-hairline)] bg-[var(--bg-recessed)] p-1">
             <button
               type="button"
-              onClick={() => void sendAction({ type: 'mode:switch', mode: 'chat' satisfies RoomMode })}
+              onClick={() => void switchRoomMode(room.roomId, 'chat' satisfies RoomMode)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                 room.mode === 'chat'
                   ? 'bg-[var(--bg-panel)] text-[var(--ink-primary)]'
@@ -877,7 +793,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => void sendAction({ type: 'mode:switch', mode: 'duel' satisfies RoomMode })}
+              onClick={() => void switchRoomMode(room.roomId, 'duel' satisfies RoomMode)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                 room.mode === 'duel'
                   ? 'bg-[var(--bg-panel)] text-[var(--ink-primary)]'
@@ -909,7 +825,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
           <button
             type="button"
-            onClick={handleLeaveRoom}
+            onClick={() => void handleLeaveRoom()}
             className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-[var(--status-err-text)]"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
@@ -962,7 +878,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   <span
                     aria-hidden="true"
                     className={`inline-block h-4 w-4 rounded-[2px] border transition-colors ${
-                      opponent.isKeyDown || remoteFlashLit
+                      remoteFlashLit
                         ? 'border-[var(--accent)] bg-[var(--accent)]'
                         : 'border-[var(--border-hairline)] bg-[var(--bg-recessed)]'
                     }`}
@@ -978,12 +894,10 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 </div>
                 <span
                   className={`font-mono text-xs font-semibold ${
-                    opponent.isKeyDown || remoteFlashLit
-                      ? 'text-[var(--accent)]'
-                      : 'text-[var(--ink-secondary)]'
+                    remoteFlashLit ? 'text-[var(--accent)]' : 'text-[var(--ink-secondary)]'
                   }`}
                 >
-                  {opponent.isKeyDown || remoteFlashLit ? '● Mengetuk' : 'Terhubung'}
+                  {remoteFlashLit ? '● Mengetuk' : 'Terhubung'}
                 </span>
               </div>
               {room.mode === 'chat' && (
@@ -1016,7 +930,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 Kirim Sinyal Telegraf
               </h3>
               <span className="text-xs text-[var(--ink-muted)]">
-                Suara ketukan terdengar otomatis di perangkat lawan
+                Suara ketukan terdengar langsung di perangkat lawan
               </span>
             </div>
 
@@ -1029,7 +943,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               onSignalStart={() => setIsLocalKeyDown(true)}
               onSignalEnd={(sym) => {
                 setIsLocalKeyDown(false);
-                void sendAction({ type: 'signal:tap', symbol: sym });
+                emitTapPulse(sym);
               }}
               onAppendSymbol={(sym) => setChatBuffer((prev) => prev + sym)}
               onCommitChar={() => {
@@ -1124,13 +1038,13 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             </div>
 
             <div className="max-h-[460px] flex-1 divide-y divide-[var(--border-hairline)] overflow-y-auto">
-              {room.messages.length === 0 ? (
+              {messages.length === 0 ? (
                 <div className="flex min-h-[260px] items-center justify-center p-6 text-center text-xs text-[var(--ink-muted)]">
                   Belum ada pesan. Ketuk sakelar telegraf atau ketik teks untuk menyapa lawan.
                 </div>
               ) : (
-                room.messages.map((msg) => {
-                  const isMine = msg.senderId === playerId;
+                messages.map((msg) => {
+                  const isMine = msg.senderId === user?.uid;
                   return (
                     <div
                       key={msg.id}
@@ -1232,13 +1146,17 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
               <button
                 type="button"
-                disabled={room.players.length < 2}
-                onClick={() => void sendAction({ type: 'duel:start', duelType: selectedDuelType })}
+                disabled={playerCount < 2}
+                onClick={() =>
+                  void startDuelMatch(room.roomId, selectedDuelType).catch((err) => {
+                    if (err instanceof RoomBusinessError) setErrorMsg(err.message);
+                  })
+                }
                 className="inline-flex min-h-[46px] items-center gap-2 rounded-[4px] bg-[var(--accent)] px-6 py-2.5 text-sm font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Play className="h-4 w-4" aria-hidden="true" />
                 <span>
-                  {room.players.length < 2 ? 'Menunggu Pemain Kedua...' : 'Mulai Duel Sekarang'}
+                  {playerCount < 2 ? 'Menunggu Pemain Kedua...' : 'Mulai Duel Sekarang'}
                 </span>
               </button>
             </div>
@@ -1279,7 +1197,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     </div>
                   </div>
 
-                  {mySubmission && !mySubmission.correct && (
+                  {myWrongAnswer && (
                     <div className="border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-3.5 py-2 text-center text-xs font-medium text-[var(--status-err-text)]">
                       Ketukan sebelumnya belum cocok. Hapus dan ketuk ulang.
                     </div>
@@ -1293,7 +1211,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     onSignalStart={() => setIsLocalKeyDown(true)}
                     onSignalEnd={(sym) => {
                       setIsLocalKeyDown(false);
-                      void sendAction({ type: 'signal:tap', symbol: sym });
+                      emitTapPulse(sym);
                     }}
                     onAppendSymbol={handleDuelTapSymbol}
                     onCommitChar={handleDuelSubmitTap}
@@ -1356,9 +1274,9 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     </button>
                   </div>
 
-                  {mySubmission && !mySubmission.correct ? (
+                  {myWrongAnswer ? (
                     <div className="border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-3 text-center text-sm font-medium text-[var(--status-err-text)]">
-                      Pilihan Anda ({mySubmission.value}) kurang tepat. Menunggu jawaban lawan...
+                      Pilihan Anda ({myWrongAnswer}) kurang tepat. Menunggu jawaban lawan...
                     </div>
                   ) : (
                     <div className="grid grid-cols-2 gap-px border border-[var(--border-hairline)] bg-[var(--border-hairline)] sm:grid-cols-4">
@@ -1366,7 +1284,11 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                         <button
                           key={opt}
                           type="button"
-                          onClick={() => void sendAction({ type: 'duel:submitAnswer', answer: opt })}
+                          onClick={() => {
+                            if (user?.uid) {
+                              void submitDuelAnswer(room.roomId, user.uid, opt).catch(() => {});
+                            }
+                          }}
                           className="flex min-h-[64px] items-center justify-center bg-[var(--bg-panel)] text-2xl font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-canvas)]"
                         >
                           {opt}
@@ -1397,7 +1319,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
               <button
                 type="button"
-                onClick={() => void sendAction({ type: 'duel:nextRound' })}
+                onClick={() => void advanceDuelRound(room.roomId).catch(() => {})}
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-[4px] bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
               >
                 <span>Lanjut ke Ronde {room.duel.round + 1}</span>
@@ -1413,10 +1335,10 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               </div>
               <div>
                 <h3 className="text-2xl font-semibold text-[var(--ink-primary)]">
-                  {room.duel.matchWinnerId === playerId
+                  {room.duel.matchWinnerId && room.duel.matchWinnerId === user?.uid
                     ? 'Selamat, Anda Menang!'
                     : room.duel.matchWinnerId
-                      ? `${room.players.find((p) => p.id === room.duel.matchWinnerId)?.name ?? 'Lawan'} Menang!`
+                      ? `${opponent?.name ?? 'Lawan'} Menang!`
                       : 'Pertandingan Berakhir Seri!'}
                 </h3>
                 <p className="mt-1 font-mono text-sm text-[var(--ink-secondary)] tabular-nums">
@@ -1429,7 +1351,9 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 <button
                   type="button"
                   onClick={() =>
-                    void sendAction({ type: 'duel:start', duelType: room.duel.duelType })
+                    void startDuelMatch(room.roomId, room.duel.duelType).catch((err) => {
+                      if (err instanceof RoomBusinessError) setErrorMsg(err.message);
+                    })
                   }
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-[4px] bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
                 >
@@ -1438,10 +1362,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={async () => {
-                    await sendAction({ type: 'duel:reset' });
-                    await sendAction({ type: 'mode:switch', mode: 'chat' });
-                  }}
+                  onClick={() => void resetDuelMatch(room.roomId, true).catch(() => {})}
                   className="inline-flex min-h-[44px] items-center gap-2 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-5 py-2.5 text-sm font-semibold text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
                 >
                   <MessageSquare className="h-4 w-4" aria-hidden="true" />

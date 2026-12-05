@@ -322,7 +322,7 @@ export default function App() {
       <footer className="mt-14 border-t border-[var(--border-hairline)] py-6">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 text-xs text-[var(--ink-muted)] sm:px-6">
           <span>Studio Morse · Standar Internasional ITU-R M.1677</span>
-          <span>Sintesis Audio Web · Multiplayer WebSocket 1v1</span>
+          <span>Sintesis Audio Web · Multiplayer 1v1</span>
         </div>
       </footer>
     </div>

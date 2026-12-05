@@ -1,0 +1,386 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomCode(roomId) {
+      return roomId is string && roomId.size() == 6 && roomId.matches('^[A-Z0-9]{6}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidOptionItem(opt) {
+      return opt is string && opt.size() >= 1 && opt.size() <= 4;
+    }
+
+    function isValidDuelMap(duel) {
+      return duel is map
+        && duel.keys().hasAll([
+          'status',
+          'duelType',
+          'round',
+          'maxRounds',
+          'targetChar',
+          'targetCode',
+          'options',
+          'roundStartedAt',
+          'roundWinnerId',
+          'roundWinnerName',
+          'hostWrongAnswer',
+          'guestWrongAnswer',
+          'matchWinnerId'
+        ])
+        && duel.keys().hasOnly([
+          'status',
+          'duelType',
+          'round',
+          'maxRounds',
+          'targetChar',
+          'targetCode',
+          'options',
+          'roundStartedAt',
+          'roundWinnerId',
+          'roundWinnerName',
+          'hostWrongAnswer',
+          'guestWrongAnswer',
+          'matchWinnerId'
+        ])
+        && duel.status is string && duel.status in ['idle', 'playing', 'round_result', 'finished']
+        && duel.duelType is string && duel.duelType in ['ketuk', 'tebak']
+        && duel.round is int && duel.round >= 0 && duel.round <= 5
+        && duel.maxRounds is int && duel.maxRounds == 5
+        && duel.targetChar is string && duel.targetChar.size() <= 4
+        && duel.targetCode is string && duel.targetCode.size() <= 16
+        && duel.options is list
+        && (
+          duel.options.size() == 0
+          || (
+            duel.options.size() == 4
+            && isValidOptionItem(duel.options[0])
+            && isValidOptionItem(duel.options[1])
+            && isValidOptionItem(duel.options[2])
+            && isValidOptionItem(duel.options[3])
+          )
+        )
+        && duel.roundStartedAt is int && duel.roundStartedAt >= 0
+        && duel.roundWinnerId is string && (duel.roundWinnerId == '' || isValidId(duel.roundWinnerId))
+        && duel.roundWinnerName is string && duel.roundWinnerName.size() <= 24
+        && duel.hostWrongAnswer is string && duel.hostWrongAnswer.size() <= 24
+        && duel.guestWrongAnswer is string && duel.guestWrongAnswer.size() <= 24
+        && duel.matchWinnerId is string && (duel.matchWinnerId == '' || isValidId(duel.matchWinnerId));
+    }
+
+    function isValidRoom(data, roomId) {
+      return data.keys().hasAll([
+          'roomId',
+          'hostId',
+          'hostName',
+          'guestId',
+          'guestName',
+          'hostScore',
+          'guestScore',
+          'hostLiveBuffer',
+          'guestLiveBuffer',
+          'mode',
+          'duel',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'roomId',
+          'hostId',
+          'hostName',
+          'guestId',
+          'guestName',
+          'hostScore',
+          'guestScore',
+          'hostLiveBuffer',
+          'guestLiveBuffer',
+          'mode',
+          'duel',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.roomId == roomId
+        && isValidRoomCode(data.roomId)
+        && isValidId(data.hostId)
+        && data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 24
+        && data.guestId is string && (data.guestId == '' || (isValidId(data.guestId) && data.guestId != data.hostId))
+        && data.guestName is string && data.guestName.size() <= 24
+        && data.hostScore is int && data.hostScore >= 0 && data.hostScore <= 10000
+        && data.guestScore is int && data.guestScore >= 0 && data.guestScore <= 10000
+        && data.hostLiveBuffer is string && data.hostLiveBuffer.size() <= 120
+        && data.guestLiveBuffer is string && data.guestLiveBuffer.size() <= 120
+        && data.mode is string && data.mode in ['chat', 'duel']
+        && isValidDuelMap(data.duel)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isExistingParticipant() {
+      return request.auth.uid == existing().hostId || request.auth.uid == existing().guestId;
+    }
+
+    function isRoomParticipantByPath(roomId) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId))
+        && (
+          get(/databases/$(database)/documents/rooms/$(roomId)).data.hostId == request.auth.uid
+          || get(/databases/$(database)/documents/rooms/$(roomId)).data.guestId == request.auth.uid
+        );
+    }
+
+    function isJoinAction() {
+      return existing().guestId == ''
+        && request.auth.uid != existing().hostId
+        && incoming().hostId == existing().hostId
+        && incoming().hostName == existing().hostName
+        && incoming().guestId == request.auth.uid
+        && incoming().guestName.size() >= 1
+        && incoming().guestScore == 0
+        && incoming().guestLiveBuffer == ''
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'guestId',
+          'guestName',
+          'guestScore',
+          'guestLiveBuffer',
+          'updatedAt'
+        ]);
+    }
+
+    function isGuestLeaveAction() {
+      return existing().guestId == request.auth.uid
+        && incoming().hostId == existing().hostId
+        && incoming().guestId == ''
+        && incoming().guestName == ''
+        && incoming().guestScore == 0
+        && incoming().guestLiveBuffer == ''
+        && (incoming().duel.status == 'idle' || incoming().duel == existing().duel)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'guestId',
+          'guestName',
+          'guestScore',
+          'guestLiveBuffer',
+          'duel',
+          'updatedAt'
+        ]);
+    }
+
+    function isHostPromoteLeaveAction() {
+      return existing().hostId == request.auth.uid
+        && existing().guestId != ''
+        && incoming().hostId == existing().guestId
+        && incoming().hostName == existing().guestName
+        && (incoming().hostScore == existing().guestScore || incoming().hostScore == 0)
+        && incoming().guestId == ''
+        && incoming().guestName == ''
+        && incoming().guestScore == 0
+        && incoming().guestLiveBuffer == ''
+        && (incoming().duel.status == 'idle' || incoming().duel == existing().duel)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'hostId',
+          'hostName',
+          'hostScore',
+          'hostLiveBuffer',
+          'guestId',
+          'guestName',
+          'guestScore',
+          'guestLiveBuffer',
+          'duel',
+          'updatedAt'
+        ]);
+    }
+
+    function isSwitchModeAction() {
+      return isExistingParticipant()
+        && incoming().hostId == existing().hostId
+        && incoming().guestId == existing().guestId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['mode', 'updatedAt']);
+    }
+
+    function isOwnBufferAction() {
+      return (
+        request.auth.uid == existing().hostId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['hostLiveBuffer', 'updatedAt'])
+      ) || (
+        request.auth.uid == existing().guestId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['guestLiveBuffer', 'updatedAt'])
+      );
+    }
+
+    function isDuelMatchControlAction() {
+      return isExistingParticipant()
+        && incoming().hostId == existing().hostId
+        && incoming().guestId == existing().guestId
+        && (
+          // Start fresh match from idle/finished (requires 2 players) or reset duel to idle
+          (
+            (
+              (
+                existing().duel.status in ['idle', 'finished']
+                && incoming().duel.status == 'playing'
+                && incoming().duel.round == 1
+                && existing().guestId != ''
+              )
+              || incoming().duel.status == 'idle'
+            )
+            && incoming().hostScore == 0
+            && incoming().guestScore == 0
+            && incoming().diff(existing()).affectedKeys().hasOnly(['mode', 'duel', 'hostScore', 'guestScore', 'updatedAt'])
+          )
+          // Advance from round_result to next playing round
+          || (
+            existing().duel.status == 'round_result'
+            && existing().duel.round < 5
+            && incoming().duel.status == 'playing'
+            && incoming().duel.round == existing().duel.round + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['duel', 'updatedAt'])
+          )
+        );
+    }
+
+    function isDuelAnswerAction() {
+      return isExistingParticipant()
+        && existing().duel.status == 'playing'
+        && incoming().hostId == existing().hostId
+        && incoming().guestId == existing().guestId
+        && incoming().duel.round == existing().duel.round
+        && incoming().duel.duelType == existing().duel.duelType
+        && incoming().duel.targetChar == existing().duel.targetChar
+        && incoming().duel.targetCode == existing().duel.targetCode
+        && (incoming().duel.status != 'finished' || existing().duel.round == 5)
+        && (
+          (
+            request.auth.uid == existing().hostId
+            && incoming().hostScore >= existing().hostScore
+            && incoming().hostScore <= existing().hostScore + 150
+            && incoming().diff(existing()).affectedKeys().hasOnly(['duel', 'hostScore', 'updatedAt'])
+          )
+          || (
+            request.auth.uid == existing().guestId
+            && incoming().guestScore >= existing().guestScore
+            && incoming().guestScore <= existing().guestScore + 150
+            && incoming().diff(existing()).affectedKeys().hasOnly(['duel', 'guestScore', 'updatedAt'])
+          )
+        );
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['senderId', 'senderName', 'morse', 'text', 'createdAt'])
+        && data.keys().hasOnly(['senderId', 'senderName', 'morse', 'text', 'createdAt'])
+        && isValidId(data.senderId)
+        && data.senderId == request.auth.uid
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 24
+        && data.morse is string && data.morse.size() <= 240
+        && data.text is string && data.text.size() <= 120
+        && (data.morse.size() > 0 || data.text.size() > 0)
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    function isValidSignal(data) {
+      return data.keys().hasAll(['senderId', 'symbol', 'seq', 'createdAt'])
+        && data.keys().hasOnly(['senderId', 'symbol', 'seq', 'createdAt'])
+        && isValidId(data.senderId)
+        && data.senderId == request.auth.uid
+        && data.symbol is string && data.symbol in ['.', '-']
+        && data.seq is int && data.seq >= 1
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    match /rooms/{roomId} {
+      allow list: if false;
+      allow get: if isSignedIn() && isValidRoomCode(roomId);
+
+      allow create: if isSignedIn()
+        && isValidRoomCode(roomId)
+        && isValidRoom(incoming(), roomId)
+        && incoming().hostId == request.auth.uid
+        && incoming().guestId == ''
+        && incoming().guestName == ''
+        && incoming().hostScore == 0
+        && incoming().guestScore == 0
+        && incoming().hostLiveBuffer == ''
+        && incoming().guestLiveBuffer == ''
+        && incoming().mode == 'chat'
+        && incoming().duel.status == 'idle'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidRoomCode(roomId)
+        && isValidRoom(incoming(), roomId)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isJoinAction()
+          || isGuestLeaveAction()
+          || isHostPromoteLeaveAction()
+          || isSwitchModeAction()
+          || isOwnBufferAction()
+          || isDuelMatchControlAction()
+          || isDuelAnswerAction()
+        );
+
+      allow delete: if isSignedIn()
+        && isValidRoomCode(roomId)
+        && existing().hostId == request.auth.uid
+        && existing().guestId == '';
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn()
+          && isValidRoomCode(roomId)
+          && isValidId(messageId)
+          && isRoomParticipantByPath(roomId);
+
+        allow list: if isSignedIn()
+          && isValidRoomCode(roomId)
+          && isRoomParticipantByPath(roomId);
+
+        allow create: if isSignedIn()
+          && isValidRoomCode(roomId)
+          && isValidId(messageId)
+          && isValidMessage(incoming())
+          && isRoomParticipantByPath(roomId);
+
+        allow update, delete: if false;
+      }
+
+      match /signals/{signalId} {
+        allow get: if isSignedIn()
+          && isValidRoomCode(roomId)
+          && isValidId(signalId)
+          && isRoomParticipantByPath(roomId);
+
+        allow list: if isSignedIn()
+          && isValidRoomCode(roomId)
+          && isRoomParticipantByPath(roomId);
+
+        allow create: if isSignedIn()
+          && isValidRoomCode(roomId)
+          && isValidId(signalId)
+          && isValidSignal(incoming())
+          && isRoomParticipantByPath(roomId);
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

@@ -1,0 +1,172 @@
+{
+  "entities": {
+    "Room": {
+      "title": "Room",
+      "description": "1v1 Morse multiplayer room state, participant slots, live Morse draft buffers, and 5-round speed duel state.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "description": "6-character uppercase alphanumeric room code",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "hostId": {
+          "type": "string",
+          "description": "Firebase UID of the room host",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Display nickname of the host",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "guestId": {
+          "type": "string",
+          "description": "Firebase UID of the joined opponent, or empty string when open",
+          "maxLength": 128
+        },
+        "guestName": {
+          "type": "string",
+          "description": "Display nickname of the opponent, or empty string when open",
+          "maxLength": 24
+        },
+        "hostScore": {
+          "type": "number",
+          "description": "Current duel score for host"
+        },
+        "guestScore": {
+          "type": "number",
+          "description": "Current duel score for guest"
+        },
+        "hostLiveBuffer": {
+          "type": "string",
+          "description": "Current Morse draft buffer typed by host",
+          "maxLength": 120
+        },
+        "guestLiveBuffer": {
+          "type": "string",
+          "description": "Current Morse draft buffer typed by guest",
+          "maxLength": 120
+        },
+        "mode": {
+          "type": "string",
+          "description": "Active sub-mode inside the room",
+          "enum": ["chat", "duel"]
+        },
+        "duel": {
+          "type": "object",
+          "description": "Structured 5-round speed duel state map"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when room was created"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest room mutation"
+        }
+      },
+      "required": [
+        "roomId",
+        "hostId",
+        "hostName",
+        "guestId",
+        "guestName",
+        "hostScore",
+        "guestScore",
+        "hostLiveBuffer",
+        "guestLiveBuffer",
+        "mode",
+        "duel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomMessage": {
+      "title": "RoomMessage",
+      "description": "Telegraph chat message sent inside a 1v1 multiplayer room.",
+      "type": "object",
+      "properties": {
+        "senderId": {
+          "type": "string",
+          "description": "Firebase UID of the message author",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Display nickname of the sender",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "morse": {
+          "type": "string",
+          "description": "Morse code string",
+          "maxLength": 240
+        },
+        "text": {
+          "type": "string",
+          "description": "Decoded or entered plain text",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when message was sent"
+        }
+      },
+      "required": ["senderId", "senderName", "morse", "text", "createdAt"]
+    },
+    "RoomSignal": {
+      "title": "RoomSignal",
+      "description": "Individual dot or dash Morse tap pulse emitted by a room participant.",
+      "type": "object",
+      "properties": {
+        "senderId": {
+          "type": "string",
+          "description": "Firebase UID of the player who tapped",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "symbol": {
+          "type": "string",
+          "description": "Morse pulse element",
+          "enum": [".", "-"]
+        },
+        "seq": {
+          "type": "number",
+          "description": "Monotonic client sequence number for ordering"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the tap occurred"
+        }
+      },
+      "required": ["senderId", "symbol", "seq", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "1v1 multiplayer rooms indexed by 6-character room code"
+    },
+    "/rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/RoomMessage" },
+      "description": "Bounded telegraph chat messages inside a room"
+    },
+    "/rooms/{roomId}/signals/{signalId}": {
+      "schema": { "$ref": "#/entities/RoomSignal" },
+      "description": "Individual Morse dot/dash signal pulses emitted by room participants"
+    }
+  }
+}
