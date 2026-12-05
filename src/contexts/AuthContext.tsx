@@ -1,5 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import { auth, googleAuthProvider } from '../lib/firebase';
 import type { AudioSettings } from '../utils/morseAudio';
 
@@ -125,16 +131,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         return;
       }
-      if (code === 'auth/unauthorized-domain') {
+      if (code === 'auth/unauthorized-domain' || code === 'auth/popup-blocked') {
         const host = typeof window !== 'undefined' ? window.location.hostname : '';
-        setAuthError(
-          `Domain "${host}" belum diizinkan untuk login Google. Tambahkan "${host}" di Firebase Console → Authentication → Settings → Authorized domains.`,
-        );
-        return;
-      }
-      if (code === 'auth/popup-blocked') {
-        setAuthError('Jendela login diblokir browser. Izinkan pop-up lalu coba lagi.');
-        return;
+        try {
+          await signInWithRedirect(auth, googleAuthProvider);
+          return;
+        } catch (redirectErr: unknown) {
+          setAuthError(
+            `Gagal login di "${host}". Pastikan domain "${host}" sudah ditambahkan di Firebase Console → Authentication → Settings → Authorized domains.`,
+          );
+          return;
+        }
       }
       setAuthError('Gagal masuk dengan akun Google. Coba lagi.');
     }
