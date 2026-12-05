@@ -50,6 +50,50 @@ export const morseNotes = pgTable('morse_notes', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
+export const mpRooms = pgTable('mp_rooms', {
+  roomId: text('room_id').primaryKey(),
+  hostPlayerId: text('host_player_id').notNull(),
+  mode: text('mode').default('chat').notNull(),
+  duelJson: text('duel_json').notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+export const mpPlayers = pgTable('mp_players', {
+  id: text('id').primaryKey(),
+  roomId: text('room_id')
+    .references(() => mpRooms.roomId, { onDelete: 'cascade' })
+    .notNull(),
+  tokenHash: text('token_hash').notNull(),
+  name: text('name').notNull(),
+  score: integer('score').default(0).notNull(),
+  isKeyDown: boolean('is_key_down').default(false).notNull(),
+  liveBuffer: text('live_buffer').default('').notNull(),
+  joinedAt: timestamp('joined_at').defaultNow().notNull(),
+  lastSeenAt: timestamp('last_seen_at').defaultNow().notNull(),
+});
+
+export const mpMessages = pgTable('mp_messages', {
+  id: text('id').primaryKey(),
+  roomId: text('room_id')
+    .references(() => mpRooms.roomId, { onDelete: 'cascade' })
+    .notNull(),
+  senderId: text('sender_id').notNull(),
+  senderName: text('sender_name').notNull(),
+  morse: text('morse').notNull(),
+  text: text('text').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
+export const mpSignals = pgTable('mp_signals', {
+  seq: serial('seq').primaryKey(),
+  roomId: text('room_id')
+    .references(() => mpRooms.roomId, { onDelete: 'cascade' })
+    .notNull(),
+  playerId: text('player_id').notNull(),
+  symbol: text('symbol').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
 export const usersRelations = relations(users, ({ many }) => ({
   learningProgress: many(learningProgress),
   morseNotes: many(morseNotes),
@@ -66,5 +110,32 @@ export const morseNotesRelations = relations(morseNotes, ({ one }) => ({
   user: one(users, {
     fields: [morseNotes.userId],
     references: [users.id],
+  }),
+}));
+
+export const mpRoomsRelations = relations(mpRooms, ({ many }) => ({
+  players: many(mpPlayers),
+  messages: many(mpMessages),
+  signals: many(mpSignals),
+}));
+
+export const mpPlayersRelations = relations(mpPlayers, ({ one }) => ({
+  room: one(mpRooms, {
+    fields: [mpPlayers.roomId],
+    references: [mpRooms.roomId],
+  }),
+}));
+
+export const mpMessagesRelations = relations(mpMessages, ({ one }) => ({
+  room: one(mpRooms, {
+    fields: [mpMessages.roomId],
+    references: [mpRooms.roomId],
+  }),
+}));
+
+export const mpSignalsRelations = relations(mpSignals, ({ one }) => ({
+  room: one(mpRooms, {
+    fields: [mpSignals.roomId],
+    references: [mpRooms.roomId],
   }),
 }));

@@ -49,31 +49,31 @@ export interface RoomSnapshot {
   duel: DuelState;
 }
 
-export type ClientWsMessage =
-  | { type: 'room:create'; name: string }
-  | { type: 'room:join'; roomId: string; name: string }
-  | { type: 'room:leave' }
+export interface SignalPulse {
+  seq: number;
+  playerId: string;
+  symbol: '.' | '-';
+}
+
+export interface CreateOrJoinResponse {
+  playerId: string;
+  playerToken: string;
+  room: RoomSnapshot;
+  latestSeq: number;
+}
+
+export interface RoomSyncResponse {
+  room: RoomSnapshot;
+  signals: SignalPulse[];
+  latestSeq: number;
+}
+
+export type MultiplayerAction =
   | { type: 'mode:switch'; mode: RoomMode }
-  | { type: 'signal:keyDown' }
-  | { type: 'signal:keyUp'; symbol?: '.' | '-' }
+  | { type: 'signal:tap'; symbol: '.' | '-' }
   | { type: 'signal:buffer'; buffer: string }
   | { type: 'chat:send'; morse: string; text: string }
   | { type: 'duel:start'; duelType: DuelType }
   | { type: 'duel:submitAnswer'; answer: string }
   | { type: 'duel:nextRound' }
-  | { type: 'duel:reset' }
-  | { type: 'ping' };
-
-export type ServerWsMessage =
-  | { type: 'room:joined'; playerId: string; room: RoomSnapshot }
-  | { type: 'room:state'; room: RoomSnapshot }
-  | { type: 'room:error'; message: string }
-  | {
-      type: 'signal:remote';
-      playerId: string;
-      isKeyDown: boolean;
-      liveBuffer: string;
-      symbol?: '.' | '-';
-    }
-  | { type: 'chat:message'; message: ChatMessage }
-  | { type: 'pong' };
+  | { type: 'duel:reset' };
