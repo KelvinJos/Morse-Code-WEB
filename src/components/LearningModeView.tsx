@@ -19,6 +19,7 @@ import {
   parseTextToMorseTokens,
 } from '../data/morseData';
 import { AudioSettings, playQuickMorseString } from '../utils/morseAudio';
+import { useAuth } from '../contexts/AuthContext';
 import { TelegraphKeyPad } from './TelegraphKeyPad';
 
 interface LearningModeViewProps {
@@ -59,6 +60,7 @@ function buildQuizQuestion(poolChars: string[], previousChar?: string) {
 }
 
 export const LearningModeView: React.FC<LearningModeViewProps> = ({ audioSettings }) => {
+  const { user, remoteProgress, saveStageProgress } = useAuth();
   const [selectedStageId, setSelectedStageId] = useState<1 | 2 | 3>(1);
   const [activity, setActivity] = useState<LearnActivity>('materi');
   const [activeCardChar, setActiveCardChar] = useState<string | null>(null);
@@ -79,6 +81,21 @@ export const LearningModeView: React.FC<LearningModeViewProps> = ({ audioSetting
       // Ignore
     }
   }, [progress]);
+
+  const mergedProgress = useMemo(() => {
+    if (!user) return progress;
+    const next: ProgressMap = { ...progress };
+    for (const [idStr, remote] of Object.entries(remoteProgress)) {
+      const id = Number(idStr);
+      const local = next[id];
+      next[id] = {
+        bestScore: Math.max(local?.bestScore ?? 0, remote.bestScore),
+        completed: Boolean(local?.completed) || remote.completed,
+        tapMastered: Math.max(local?.tapMastered ?? 0, remote.tapMastered),
+      };
+    }
+    return next;
+  }, [progress, remoteProgress, user]);
 
   const stage = useMemo(
     () => LEARNING_STAGES.find((s) => s.id === selectedStageId) ?? LEARNING_STAGES[0],
@@ -177,6 +194,9 @@ export const LearningModeView: React.FC<LearningModeViewProps> = ({ audioSetting
           },
         };
       });
+      if (user) {
+        void saveStageProgress(selectedStageId, { quizScorePct: pct });
+      }
     }
   };
 
@@ -216,12 +236,15 @@ export const LearningModeView: React.FC<LearningModeViewProps> = ({ audioSetting
             },
           };
         });
+        if (user) {
+          void saveStageProgress(selectedStageId, { tapIncrement: 1 });
+        }
       } else {
         setTapResult('wrong');
         setTapStreak(0);
       }
     },
-    [selectedStageId, tapTargetChar],
+    [saveStageProgress, selectedStageId, tapTargetChar, user],
   );
 
   const handleTapSymbol = useCallback(
@@ -263,7 +286,7 @@ export const LearningModeView: React.FC<LearningModeViewProps> = ({ audioSetting
       >
         {LEARNING_STAGES.map((item) => {
           const isSelected = item.id === selectedStageId;
-          const stProgress = progress[item.id];
+          const stProgress = mergedProgress[item.id];
           return (
             <button
               key={item.id}

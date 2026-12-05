@@ -74,12 +74,28 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   const [remoteFlashLit, setRemoteFlashLit] = useState(false);
 
   const wsRef = useRef<WebSocket | null>(null);
+  const sseRef = useRef<EventSource | null>(null);
+  const transportModeRef = useRef<'ws' | 'http'>('ws');
+  const clientIdRef = useRef<string>(
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID()
+      : `mp_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
+  );
+  const maxHttpSeqRef = useRef<number>(0);
+  const seenHttpSeqsRef = useRef<Set<number>>(new Set());
+  const sseOpenRef = useRef<boolean>(false);
+  const pollTimerRef = useRef<number | null>(null);
+  const wsOpenTimeoutRef = useRef<number | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
   const pingTimerRef = useRef<number | null>(null);
   const remoteKeyDownRef = useRef(false);
   const remoteFlashTimerRef = useRef<number | null>(null);
   const lastPlayedDuelRoundRef = useRef<number>(0);
+  const prevSentBufferRef = useRef<string>('');
+  const unmountedRef = useRef<boolean>(false);
 
+  const onClearInitialRoomCodeRef = useRef(onClearInitialRoomCode);
+  onClearInitialRoomCodeRef.current = onClearInitialRoomCode;
   const audioRef = useRef(audioSettings);
   audioRef.current = audioSettings;
   const muteRef = useRef(muteOpponentAudio);
@@ -103,26 +119,320 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     }
   }, [nickname]);
 
-  const sendWs = useCallback((payload: ClientWsMessage): boolean => {
-    const ws = wsRef.current;
-    if (!ws || ws.readyState !== WebSocket.OPEN) {
-      setErrorMsg('Koneksi ke server terputus. Mencoba menyambung kembali...');
-      return false;
+  const handleServerMessage = useCallback((msg: ServerWsMessage) => {
+    if (msg.type === 'pong') return;
+
+    if (msg.type === 'room:error') {
+      setErrorMsg(msg.message);
+      return;
     }
-    ws.send(JSON.stringify(payload));
-    return true;
+
+    if (msg.type === 'room:joined') {
+      setErrorMsg(null);
+      setPlayerId(msg.playerId);
+      setRoom(msg.room);
+      onClearInitialRoomCodeRef.current?.();
+      return;
+    }
+
+    if (msg.type === 'room:state') {
+      setRoom(msg.room);
+      return;
+    }
+
+    if (msg.type === 'chat:message') {
+      setRoom((prev) => {
+        if (!prev) return prev;
+        if (prev.messages.some((m) => m.id === msg.message.id)) return prev;
+        return {
+          ...prev,
+          messages: [...prev.messages, msg.message],
+        };
+      });
+      return;
+    }
+
+    if (msg.type === 'signal:remote') {
+      const remoteFreq = Math.max(360, audioRef.current.frequency - 140);
+      const unitMs = Math.round(1200 / Math.max(5, audioRef.current.wpm));
+
+      if (msg.isKeyDown) {
+        remoteKeyDownRef.current = true;
+        setRemoteFlashLit(true);
+        if (!muteRef.current) {
+          morseAudio.startRemoteTone(remoteFreq, audioRef.current.volume);
+        }
+      } else {
+        if (remoteKeyDownRef.current) {
+          remoteKeyDownRef.current = false;
+          setRemoteFlashLit(false);
+          morseAudio.stopRemoteTone();
+        } else if (msg.symbol) {
+          const dur = msg.symbol === '-' ? unitMs * 3 : unitMs;
+          setRemoteFlashLit(true);
+          if (remoteFlashTimerRef.current !== null) {
+            window.clearTimeout(remoteFlashTimerRef.current);
+          }
+          remoteFlashTimerRef.current = window.setTimeout(() => {
+            setRemoteFlashLit(false);
+          }, dur);
+          if (!muteRef.current) {
+            morseAudio.playTonePulse(dur, remoteFreq, audioRef.current.volume);
+          }
+        } else {
+          setRemoteFlashLit(false);
+          morseAudio.stopRemoteTone();
+        }
+      }
+
+      setRoom((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          players: prev.players.map((p) =>
+            p.id === msg.playerId
+              ? { ...p, isKeyDown: msg.isKeyDown, liveBuffer: msg.liveBuffer }
+              : p,
+          ),
+        };
+      });
+    }
   }, []);
 
-  const connectWebSocket = useCallback(
-    (isReconnect = false) => {
-      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) return;
+  const processHttpEnvelopes = useCallback(
+    (envelopes: Array<{ seq?: number; message?: ServerWsMessage }>) => {
+      for (const item of envelopes) {
+        if (!item || !item.message) continue;
+        if (typeof item.seq === 'number') {
+          if (seenHttpSeqsRef.current.has(item.seq)) continue;
+          seenHttpSeqsRef.current.add(item.seq);
+          if (seenHttpSeqsRef.current.size > 250) {
+            const oldest = seenHttpSeqsRef.current.values().next().value;
+            if (typeof oldest === 'number') seenHttpSeqsRef.current.delete(oldest);
+          }
+          if (item.seq > maxHttpSeqRef.current) {
+            maxHttpSeqRef.current = item.seq;
+          }
+        }
+        handleServerMessage(item.message);
+      }
+    },
+    [handleServerMessage],
+  );
 
+  const cleanupTransports = useCallback(() => {
+    if (wsOpenTimeoutRef.current !== null) {
+      window.clearTimeout(wsOpenTimeoutRef.current);
+      wsOpenTimeoutRef.current = null;
+    }
+    if (reconnectTimerRef.current !== null) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+    if (pingTimerRef.current !== null) {
+      window.clearInterval(pingTimerRef.current);
+      pingTimerRef.current = null;
+    }
+    if (pollTimerRef.current !== null) {
+      window.clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
+    if (wsRef.current) {
+      wsRef.current.onopen = null;
+      wsRef.current.onmessage = null;
+      wsRef.current.onerror = null;
+      wsRef.current.onclose = null;
+      try {
+        wsRef.current.close();
+      } catch {
+        // Ignore
+      }
+      wsRef.current = null;
+    }
+    if (sseRef.current) {
+      sseRef.current.onopen = null;
+      sseRef.current.onmessage = null;
+      sseRef.current.onerror = null;
+      try {
+        sseRef.current.close();
+      } catch {
+        // Ignore
+      }
+      sseRef.current = null;
+    }
+    sseOpenRef.current = false;
+  }, []);
+
+  const sendWs = useCallback(
+    (payload: ClientWsMessage): boolean => {
+      if (transportModeRef.current === 'ws') {
+        const ws = wsRef.current;
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify(payload));
+          return true;
+        }
+      }
+
+      if (transportModeRef.current === 'http') {
+        void fetch('/api/mp/action', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            clientId: clientIdRef.current,
+            message: payload,
+          }),
+        })
+          .then(async (res) => {
+            if (!res.ok) {
+              if (res.status >= 500) {
+                setErrorMsg('Server sedang sibuk. Mencoba menyambung ulang...');
+              }
+              return;
+            }
+            const data = (await res.json()) as {
+              events?: Array<{ seq?: number; message?: ServerWsMessage }>;
+            };
+            if (Array.isArray(data.events)) {
+              processHttpEnvelopes(data.events);
+            }
+          })
+          .catch(() => {
+            setErrorMsg('Koneksi ke server terputus. Mencoba menyambung kembali...');
+          });
+        return true;
+      }
+
+      setErrorMsg('Koneksi ke server sedang disiapkan. Tunggu sebentar...');
+      return false;
+    },
+    [processHttpEnvelopes],
+  );
+
+  const startHttpTransport = useCallback(async () => {
+    if (unmountedRef.current) return;
+    cleanupTransports();
+    transportModeRef.current = 'http';
+
+    try {
+      const healthRes = await fetch('/api/health', { cache: 'no-store' });
+      if (!healthRes.ok) {
+        throw new Error('Server unreachable');
+      }
+    } catch {
+      if (unmountedRef.current) return;
+      setConnState('disconnected');
+      reconnectTimerRef.current = window.setTimeout(() => {
+        void startHttpTransport();
+      }, 2500);
+      return;
+    }
+
+    if (unmountedRef.current) return;
+    setConnState('connected');
+    setErrorMsg(null);
+
+    const encodedId = encodeURIComponent(clientIdRef.current);
+    const es = new EventSource(`/api/mp/events?clientId=${encodedId}`);
+    sseRef.current = es;
+
+    es.onopen = () => {
+      sseOpenRef.current = true;
+      setConnState('connected');
+      setErrorMsg(null);
+    };
+
+    es.onmessage = (event) => {
+      try {
+        const parsed = JSON.parse(event.data as string) as {
+          ready?: boolean;
+          seq?: number;
+          message?: ServerWsMessage;
+        };
+        if (parsed.ready) {
+          sseOpenRef.current = true;
+          return;
+        }
+        if (parsed.message) {
+          processHttpEnvelopes([parsed]);
+        }
+      } catch {
+        // Ignore malformed SSE payload
+      }
+    };
+
+    es.onerror = () => {
+      sseOpenRef.current = false;
+    };
+
+    const schedulePoll = () => {
+      if (unmountedRef.current || transportModeRef.current !== 'http') return;
+      const delayMs = sseOpenRef.current ? 4000 : activeRoomIdRef.current ? 450 : 1600;
+      pollTimerRef.current = window.setTimeout(async () => {
+        if (unmountedRef.current || transportModeRef.current !== 'http') return;
+        try {
+          const res = await fetch(
+            `/api/mp/poll?clientId=${encodedId}&since=${maxHttpSeqRef.current}`,
+            { cache: 'no-store' },
+          );
+          if (res.ok) {
+            setConnState('connected');
+            const data = (await res.json()) as {
+              events?: Array<{ seq?: number; message?: ServerWsMessage }>;
+            };
+            if (Array.isArray(data.events) && data.events.length > 0) {
+              processHttpEnvelopes(data.events);
+            }
+          }
+        } catch {
+          // Keep trying on next poll tick
+        }
+        schedulePoll();
+      }, delayMs);
+    };
+
+    schedulePoll();
+
+    if (activeRoomIdRef.current) {
+      sendWs({
+        type: 'room:join',
+        roomId: activeRoomIdRef.current,
+        name: nicknameRef.current || 'Pemain',
+      });
+    }
+  }, [cleanupTransports, processHttpEnvelopes, sendWs]);
+
+  const connectMultiplayer = useCallback(
+    (isReconnect = false) => {
+      if (unmountedRef.current) return;
+      cleanupTransports();
+      transportModeRef.current = 'ws';
       setConnState(isReconnect ? 'reconnecting' : 'connecting');
+
+      let settled = false;
       const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+      let ws: WebSocket;
+      try {
+        ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+      } catch {
+        void startHttpTransport();
+        return;
+      }
       wsRef.current = ws;
 
+      wsOpenTimeoutRef.current = window.setTimeout(() => {
+        if (!settled && ws.readyState !== WebSocket.OPEN) {
+          settled = true;
+          void startHttpTransport();
+        }
+      }, 2200);
+
       ws.onopen = () => {
+        settled = true;
+        if (wsOpenTimeoutRef.current !== null) {
+          window.clearTimeout(wsOpenTimeoutRef.current);
+          wsOpenTimeoutRef.current = null;
+        }
+        transportModeRef.current = 'ws';
         setConnState('connected');
         setErrorMsg(null);
 
@@ -151,84 +461,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         } catch {
           return;
         }
-
-        if (msg.type === 'pong') return;
-
-        if (msg.type === 'room:error') {
-          setErrorMsg(msg.message);
-          return;
-        }
-
-        if (msg.type === 'room:joined') {
-          setErrorMsg(null);
-          setPlayerId(msg.playerId);
-          setRoom(msg.room);
-          onClearInitialRoomCode?.();
-          return;
-        }
-
-        if (msg.type === 'room:state') {
-          setRoom(msg.room);
-          return;
-        }
-
-        if (msg.type === 'chat:message') {
-          setRoom((prev) => {
-            if (!prev) return prev;
-            if (prev.messages.some((m) => m.id === msg.message.id)) return prev;
-            return {
-              ...prev,
-              messages: [...prev.messages, msg.message],
-            };
-          });
-          return;
-        }
-
-        if (msg.type === 'signal:remote') {
-          const remoteFreq = Math.max(360, audioRef.current.frequency - 140);
-          const unitMs = Math.round(1200 / Math.max(5, audioRef.current.wpm));
-
-          if (msg.isKeyDown) {
-            remoteKeyDownRef.current = true;
-            setRemoteFlashLit(true);
-            if (!muteRef.current) {
-              morseAudio.startRemoteTone(remoteFreq, audioRef.current.volume);
-            }
-          } else {
-            if (remoteKeyDownRef.current) {
-              remoteKeyDownRef.current = false;
-              setRemoteFlashLit(false);
-              morseAudio.stopRemoteTone();
-            } else if (msg.symbol) {
-              const dur = msg.symbol === '-' ? unitMs * 3 : unitMs;
-              setRemoteFlashLit(true);
-              if (remoteFlashTimerRef.current !== null) {
-                window.clearTimeout(remoteFlashTimerRef.current);
-              }
-              remoteFlashTimerRef.current = window.setTimeout(() => {
-                setRemoteFlashLit(false);
-              }, dur);
-              if (!muteRef.current) {
-                morseAudio.playTonePulse(dur, remoteFreq, audioRef.current.volume);
-              }
-            } else {
-              setRemoteFlashLit(false);
-              morseAudio.stopRemoteTone();
-            }
-          }
-
-          setRoom((prev) => {
-            if (!prev) return prev;
-            return {
-              ...prev,
-              players: prev.players.map((p) =>
-                p.id === msg.playerId
-                  ? { ...p, isKeyDown: msg.isKeyDown, liveBuffer: msg.liveBuffer }
-                  : p,
-              ),
-            };
-          });
-        }
+        handleServerMessage(msg);
       };
 
       ws.onclose = () => {
@@ -239,35 +472,68 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         morseAudio.stopRemoteTone();
         remoteKeyDownRef.current = false;
         setRemoteFlashLit(false);
-        wsRef.current = null;
-        setConnState('disconnected');
 
+        if (!settled) {
+          settled = true;
+          void startHttpTransport();
+          return;
+        }
+
+        wsRef.current = null;
+        if (unmountedRef.current) return;
+        setConnState('reconnecting');
         reconnectTimerRef.current = window.setTimeout(() => {
-          connectWebSocket(true);
-        }, 2000);
+          connectMultiplayer(true);
+        }, 1800);
       };
 
       ws.onerror = () => {
-        // onclose handles cleanup
+        if (!settled) {
+          settled = true;
+          void startHttpTransport();
+        }
       };
     },
-    [onClearInitialRoomCode],
+    [cleanupTransports, handleServerMessage, startHttpTransport],
   );
 
   useEffect(() => {
-    connectWebSocket(false);
-    return () => {
-      if (reconnectTimerRef.current !== null) window.clearTimeout(reconnectTimerRef.current);
-      if (pingTimerRef.current !== null) window.clearInterval(pingTimerRef.current);
-      if (remoteFlashTimerRef.current !== null) window.clearTimeout(remoteFlashTimerRef.current);
-      morseAudio.stopRemoteTone();
-      const ws = wsRef.current;
-      if (ws) {
-        ws.onclose = null;
-        ws.close();
+    unmountedRef.current = false;
+    connectMultiplayer(false);
+
+    const handlePageUnload = () => {
+      if (activeRoomIdRef.current && transportModeRef.current === 'http') {
+        try {
+          navigator.sendBeacon(
+            '/api/mp/action',
+            new Blob(
+              [
+                JSON.stringify({
+                  clientId: clientIdRef.current,
+                  message: { type: 'room:leave' },
+                }),
+              ],
+              { type: 'application/json' },
+            ),
+          );
+        } catch {
+          // Ignore
+        }
       }
     };
-  }, [connectWebSocket]);
+    window.addEventListener('beforeunload', handlePageUnload);
+
+    return () => {
+      unmountedRef.current = true;
+      window.removeEventListener('beforeunload', handlePageUnload);
+      if (remoteFlashTimerRef.current !== null) window.clearTimeout(remoteFlashTimerRef.current);
+      morseAudio.stopRemoteTone();
+      if (activeRoomIdRef.current && transportModeRef.current === 'http') {
+        handlePageUnload();
+      }
+      cleanupTransports();
+    };
+  }, [cleanupTransports, connectMultiplayer]);
 
   useEffect(() => {
     if (!room || room.mode !== 'duel' || room.duel.status !== 'playing') {
@@ -309,7 +575,12 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
   );
 
   useEffect(() => {
-    if (!room || room.mode !== 'chat') return;
+    if (!room || room.mode !== 'chat') {
+      prevSentBufferRef.current = '';
+      return;
+    }
+    if (prevSentBufferRef.current === combinedChatMorse) return;
+    prevSentBufferRef.current = combinedChatMorse;
     sendWs({ type: 'signal:buffer', buffer: combinedChatMorse });
   }, [combinedChatMorse, room, sendWs]);
 
@@ -425,15 +696,26 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   Buat ID Room baru atau masukkan kode dari teman untuk terhubung langsung.
                 </p>
               </div>
-              <span className="font-mono text-xs text-[var(--ink-secondary)]">
-                {connState === 'connected'
-                  ? '● Terhubung'
-                  : connState === 'reconnecting'
-                    ? '▲ Menyambung ulang'
-                    : connState === 'connecting'
-                      ? '▲ Menghubungkan'
-                      : '✖ Terputus'}
-              </span>
+              <div className="flex items-center gap-3">
+                <span className="font-mono text-xs text-[var(--ink-secondary)]">
+                  {connState === 'connected'
+                    ? '● Terhubung'
+                    : connState === 'reconnecting'
+                      ? '▲ Menyambung ulang'
+                      : connState === 'connecting'
+                        ? '▲ Menghubungkan'
+                        : '✖ Terputus'}
+                </span>
+                {connState === 'disconnected' && (
+                  <button
+                    type="button"
+                    onClick={() => connectMultiplayer(false)}
+                    className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+                  >
+                    Sambung Ulang
+                  </button>
+                )}
+              </div>
             </div>
 
             <div>

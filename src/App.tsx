@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
-import { Moon, Sun } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { LogIn, LogOut, Moon, Sun } from 'lucide-react';
 import { AudioSettings } from './utils/morseAudio';
+import { useAuth } from './contexts/AuthContext';
 import { TranslatorView } from './components/TranslatorView';
 import { FreeModeView } from './components/FreeModeView';
 import { LearningModeView } from './components/LearningModeView';
@@ -65,6 +66,38 @@ export default function App() {
     return { wpm: 15, frequency: 650, volume: 0.75 };
   });
 
+  const {
+    user,
+    authLoading,
+    authError,
+    profileLoaded,
+    remoteAudioSettings,
+    signInWithGoogle,
+    signOutAccount,
+    saveAudioPreferences,
+    clearAuthError,
+  } = useAuth();
+  const appliedRemoteAudioRef = useRef(false);
+
+  useEffect(() => {
+    if (!user) {
+      appliedRemoteAudioRef.current = false;
+      return;
+    }
+    if (profileLoaded && remoteAudioSettings && !appliedRemoteAudioRef.current) {
+      appliedRemoteAudioRef.current = true;
+      setAudioSettings(remoteAudioSettings);
+    }
+  }, [profileLoaded, remoteAudioSettings, user]);
+
+  useEffect(() => {
+    if (!user || !profileLoaded) return;
+    const timer = window.setTimeout(() => {
+      void saveAudioPreferences(audioSettings);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [audioSettings, profileLoaded, saveAudioPreferences, user]);
+
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'dark') {
@@ -90,6 +123,24 @@ export default function App() {
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
   };
+
+  const handleClearInitialRoomCode = useCallback(() => {
+    setInitialRoomCode(null);
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('room')) {
+        url.searchParams.delete('room');
+        window.history.replaceState({}, '', url.pathname + url.search);
+      }
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const userFirstName =
+    user?.displayName?.trim().split(/\s+/)[0] ||
+    user?.email?.split('@')[0] ||
+    'Akun';
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] transition-colors duration-150">
@@ -132,8 +183,30 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: 1 primary action (Theme toggle) */}
-          <div className="shrink-0">
+          {/* Zone 3: Account & Theme controls */}
+          <div className="flex shrink-0 items-center gap-2">
+            {!authLoading &&
+              (user ? (
+                <button
+                  type="button"
+                  onClick={() => void signOutAccount()}
+                  title={`Masuk sebagai ${user.email || userFirstName} — klik untuk keluar`}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                >
+                  <span className="max-w-[96px] truncate">{userFirstName}</span>
+                  <LogOut className="h-3.5 w-3.5 text-[var(--ink-secondary)]" aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void signInWithGoogle()}
+                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                >
+                  <LogIn className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
+                  <span>Masuk</span>
+                </button>
+              ))}
+
             <button
               type="button"
               onClick={toggleTheme}
@@ -143,12 +216,12 @@ export default function App() {
               {theme === 'dark' ? (
                 <>
                   <Sun className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
-                  <span>Tema Terang</span>
+                  <span className="hidden sm:inline">Tema Terang</span>
                 </>
               ) : (
                 <>
                   <Moon className="h-3.5 w-3.5 text-[var(--ink-secondary)]" aria-hidden="true" />
-                  <span>Tema Gelap</span>
+                  <span className="hidden sm:inline">Tema Gelap</span>
                 </>
               )}
             </button>
@@ -158,6 +231,18 @@ export default function App() {
 
       {/* Main Content Container */}
       <main id="top" className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-8">
+        {authError && (
+          <div className="mb-5 flex items-center justify-between gap-3 border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-2.5 text-xs font-medium text-[var(--status-err-text)]">
+            <span>{authError}</span>
+            <button
+              type="button"
+              onClick={clearAuthError}
+              className="underline hover:opacity-80"
+            >
+              Tutup
+            </button>
+          </div>
+        )}
         {/* Mobile Navigation Tabs (< md) */}
         <nav
           className="mb-6 flex flex-wrap gap-1.5 border-b border-[var(--border-hairline)] pb-4 md:hidden"
@@ -229,18 +314,7 @@ export default function App() {
           <MultiplayerView
             audioSettings={audioSettings}
             initialRoomCode={initialRoomCode}
-            onClearInitialRoomCode={() => {
-              setInitialRoomCode(null);
-              try {
-                const url = new URL(window.location.href);
-                if (url.searchParams.has('room')) {
-                  url.searchParams.delete('room');
-                  window.history.replaceState({}, '', url.pathname + url.search);
-                }
-              } catch {
-                // Ignore
-              }
-            }}
+            onClearInitialRoomCode={handleClearInitialRoomCode}
           />
         )}
       </main>

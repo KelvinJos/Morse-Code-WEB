@@ -1,12 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Pause, Square, Copy, Check, Trash2 } from 'lucide-react';
 import { MorseSymbol, parseMorseToText } from '../data/morseData';
-import {
-  AudioSettings,
-  MorseSequencePlayer,
-  PlaybackCursor,
-  PlaybackStatus,
-} from '../utils/morseAudio';
+import { AudioSettings, MorseSequencePlayer, PlaybackCursor, PlaybackStatus } from '../utils/morseAudio';
+import { useAuth } from '../contexts/AuthContext';
 import { TelegraphKeyPad } from './TelegraphKeyPad';
 import { MorseVisualStrip } from './MorseVisualStrip';
 import { AudioControlBar } from './AudioControlBar';
@@ -29,6 +25,7 @@ export const FreeModeView: React.FC<FreeModeViewProps> = ({
   audioSettings,
   onAudioSettingsChange,
 }) => {
+  const { user, savedNotes, saveMorseNote, deleteMorseNote, clearAllMorseNotes } = useAuth();
   const [morseStream, setMorseStream] = useState('');
   const [currentBuffer, setCurrentBuffer] = useState('');
   const [autoCommit, setAutoCommit] = useState(true);
@@ -133,16 +130,24 @@ export const FreeModeView: React.FC<FreeModeViewProps> = ({
   const handleClear = () => {
     playerRef.current?.stop();
     if (combinedMorse && decoded.text.trim()) {
-      const item: TapHistoryItem = {
-        id: `${Date.now()}`,
-        morse: combinedMorse,
-        text: decoded.text.trim(),
-        timestamp: new Date().toLocaleTimeString('id-ID', {
-          hour: '2-digit',
-          minute: '2-digit',
-        }),
-      };
-      setHistory((prev) => [item, ...prev].slice(0, 8));
+      if (user) {
+        void saveMorseNote({
+          source: 'bebas',
+          morse: combinedMorse,
+          decodedText: decoded.text.trim(),
+        });
+      } else {
+        const item: TapHistoryItem = {
+          id: `${Date.now()}`,
+          morse: combinedMorse,
+          text: decoded.text.trim(),
+          timestamp: new Date().toLocaleTimeString('id-ID', {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+        };
+        setHistory((prev) => [item, ...prev].slice(0, 8));
+      }
     }
     setCurrentBuffer('');
     setMorseStream('');
@@ -319,7 +324,7 @@ export const FreeModeView: React.FC<FreeModeViewProps> = ({
       <AudioControlBar settings={audioSettings} onChange={onAudioSettingsChange} />
 
       {/* Clean Ledger History */}
-      {history.length > 0 && (
+      {(user ? savedNotes.length > 0 : history.length > 0) && (
         <section className="border border-[var(--border-hairline)] bg-[var(--bg-panel)]">
           <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-5 py-3">
             <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
@@ -327,37 +332,86 @@ export const FreeModeView: React.FC<FreeModeViewProps> = ({
             </h3>
             <button
               type="button"
-              onClick={() => setHistory([])}
+              onClick={() => {
+                if (user) {
+                  void clearAllMorseNotes();
+                } else {
+                  setHistory([]);
+                }
+              }}
               className="text-xs font-medium text-[var(--ink-secondary)] hover:text-[var(--status-err-text)]"
             >
               Hapus Semua
             </button>
           </div>
           <div className="divide-y divide-[var(--border-hairline)]">
-            {history.map((item) => (
-              <div
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
-              >
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-[var(--ink-primary)]">{item.text}</div>
-                  <div className="truncate font-mono text-xs text-[var(--ink-muted)]">
-                    {item.morse} · {item.timestamp}
+            {user
+              ? savedNotes.map((note) => (
+                  <div
+                    key={note.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-[var(--ink-primary)]">
+                        {note.decodedText}
+                      </div>
+                      <div className="truncate font-mono text-xs text-[var(--ink-muted)]">
+                        {note.morse} ·{' '}
+                        {new Date(note.createdAt).toLocaleTimeString('id-ID', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          playerRef.current?.stop();
+                          setCurrentBuffer('');
+                          setMorseStream(note.morse);
+                        }}
+                        className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
+                      >
+                        Muat ke Studio
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void deleteMorseNote(note.id)}
+                        aria-label="Hapus catatan"
+                        className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs text-[var(--ink-secondary)] transition-colors hover:text-[var(--status-err-text)]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playerRef.current?.stop();
-                    setCurrentBuffer('');
-                    setMorseStream(item.morse);
-                  }}
-                  className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
-                >
-                  Muat ke Studio
-                </button>
-              </div>
-            ))}
+                ))
+              : history.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold text-[var(--ink-primary)]">
+                        {item.text}
+                      </div>
+                      <div className="truncate font-mono text-xs text-[var(--ink-muted)]">
+                        {item.morse} · {item.timestamp}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playerRef.current?.stop();
+                        setCurrentBuffer('');
+                        setMorseStream(item.morse);
+                      }}
+                      className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
+                    >
+                      Muat ke Studio
+                    </button>
+                  </div>
+                ))}
           </div>
         </section>
       )}

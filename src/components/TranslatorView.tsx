@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
+  Bookmark,
   Copy,
   Check,
   Play,
@@ -22,6 +23,7 @@ import {
   PlaybackCursor,
   PlaybackStatus,
 } from '../utils/morseAudio';
+import { useAuth } from '../contexts/AuthContext';
 import { MorseVisualStrip } from './MorseVisualStrip';
 import { AudioControlBar } from './AudioControlBar';
 import { TelegraphKeyPad } from './TelegraphKeyPad';
@@ -43,10 +45,12 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
   audioSettings,
   onAudioSettingsChange,
 }) => {
+  const { user, saveMorseNote } = useAuth();
   const [direction, setDirection] = useState<Direction>('text-to-morse');
   const [textInput, setTextInput] = useState('HALO DUNIA');
   const [morseInput, setMorseInput] = useState('.... .- .-.. --- / -.. ..- -. .. .-');
   const [copiedField, setCopiedField] = useState<'input' | 'output' | null>(null);
+  const [savedFlag, setSavedFlag] = useState(false);
   const [showKeyPad, setShowKeyPad] = useState(false);
   const [keyBuffer, setKeyBuffer] = useState('');
   const [autoCommit, setAutoCommit] = useState(true);
@@ -378,24 +382,61 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
             <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
               {direction === 'text-to-morse' ? '02. Keluaran Kode Morse' : '02. Hasil Terjemahan'}
             </h2>
-            <button
-              type="button"
-              onClick={() => handleCopy(outputDisplay, 'output')}
-              disabled={!outputDisplay}
-              className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)] disabled:opacity-40"
-            >
-              {copiedField === 'output' ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-[var(--status-ok-text)]" aria-hidden="true" />
-                  <span>Tersalin</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Salin Hasil</span>
-                </>
+            <div className="flex items-center gap-3">
+              {user && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const morseStr =
+                      direction === 'text-to-morse' ? textParse.morseString : morseInput.trim();
+                    const textStr =
+                      direction === 'text-to-morse' ? textInput.trim() : morseParse.text.trim();
+                    if (!morseStr || !textStr) return;
+                    const created = await saveMorseNote({
+                      source: 'penerjemah',
+                      morse: morseStr,
+                      decodedText: textStr,
+                    });
+                    if (created) {
+                      setSavedFlag(true);
+                      window.setTimeout(() => setSavedFlag(false), 1600);
+                    }
+                  }}
+                  disabled={!outputDisplay}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)] disabled:opacity-40"
+                >
+                  {savedFlag ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[var(--status-ok-text)]" aria-hidden="true" />
+                      <span>Tersimpan</span>
+                    </>
+                  ) : (
+                    <>
+                      <Bookmark className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Simpan</span>
+                    </>
+                  )}
+                </button>
               )}
-            </button>
+              <button
+                type="button"
+                onClick={() => handleCopy(outputDisplay, 'output')}
+                disabled={!outputDisplay}
+                className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)] disabled:opacity-40"
+              >
+                {copiedField === 'output' ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-[var(--status-ok-text)]" aria-hidden="true" />
+                    <span>Tersalin</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Salin Hasil</span>
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           <div
