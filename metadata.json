@@ -1,0 +1,6 @@
+{
+  "name": "Studio Morse",
+  "description": "Website kode Morse interaktif untuk menulis, menerjemahkan, memutar suara, dan belajar bertahap dengan panduan visual.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
