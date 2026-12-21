@@ -544,16 +544,16 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     return (
       <div className="space-y-6">
         {errorMsg && (
-          <div className="flex items-start gap-2.5 border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-3 text-sm text-[var(--status-err-text)]">
+          <div className="flex items-start gap-2.5 rounded-2xl border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-3 text-sm text-[var(--status-err-text)]">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{errorMsg}</span>
           </div>
         )}
 
-        <div className="grid grid-cols-1 divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)] bg-[var(--bg-panel)] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
           {/* Left Lobby Pane (7 cols) */}
-          <section className="space-y-6 p-6 lg:col-span-7">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-4">
+          <section className="fresh-panel space-y-6 p-6 lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
               <div>
                 <h2 className="text-base font-semibold text-[var(--ink-primary)]">
                   Lobi Koneksi 1v1 (ID Room)
@@ -564,17 +564,17 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               </div>
               <span className="font-mono text-xs text-[var(--ink-secondary)]">
                 {authLoading
-                  ? '▲ Memeriksa akun...'
+                  ? 'Memeriksa akun...'
                   : !user
-                    ? '● Perlu Masuk Google'
+                    ? 'Perlu Masuk Google'
                     : lobbyAction
-                      ? '▲ Menghubungkan...'
-                      : '● Siap Terhubung'}
+                      ? 'Menghubungkan...'
+                      : 'Siap Terhubung'}
               </span>
             </div>
 
             {!authLoading && !user ? (
-              <div className="space-y-4 border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6">
+              <div className="space-y-4 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6">
                 <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
                   Masuk untuk Bermain Multiplayer 1v1
                 </h3>
@@ -585,7 +585,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 <button
                   type="button"
                   onClick={() => void signInWithGoogle()}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-[4px] bg-[var(--accent)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)]"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2.5 text-xs font-semibold text-[var(--accent-ink)] shadow-sm transition-colors hover:bg-[var(--accent-hover)]"
                 >
                   <LogIn className="h-4 w-4" aria-hidden="true" />
                   <span>Masuk dengan Google</span>
@@ -607,14 +607,14 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
                     placeholder="Misal: Operator Budi"
-                    className="mt-2 h-11 w-full rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--border-strong)] focus:bg-[var(--bg-panel)] focus:outline-none"
+                    className="mt-2 h-11 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--accent)] focus:bg-[var(--bg-panel)] focus:outline-none"
                   />
                 </div>
 
-                <div className="grid grid-cols-1 gap-px border border-[var(--border-hairline)] bg-[var(--border-hairline)] sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <form
                     onSubmit={handleCreateRoom}
-                    className="flex flex-col justify-between bg-[var(--bg-canvas)] p-5"
+                    className="flex flex-col justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-5"
                   >
                     <div>
                       <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
@@ -627,7 +627,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     <button
                       type="submit"
                       disabled={authLoading || !user || lobbyAction !== null}
-                      className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[4px] bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="mt-5 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] shadow-sm transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Users className="h-4 w-4" aria-hidden="true" />
                       <span>{lobbyAction === 'create' ? 'Membuat Room...' : 'Buat ID Room'}</span>
@@ -636,7 +636,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
                   <form
                     onSubmit={handleJoinRoom}
-                    className="flex flex-col justify-between bg-[var(--bg-canvas)] p-5"
+                    className="flex flex-col justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-5"
                   >
                     <div>
                       <label
@@ -652,13 +652,13 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                         value={joinCode}
                         onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
                         placeholder="Contoh: A7K9M2"
-                        className="mt-2.5 h-10 w-full rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3 font-mono text-sm font-semibold tracking-widest text-[var(--ink-primary)] uppercase placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case focus:border-[var(--border-strong)] focus:outline-none"
+                        className="mt-2.5 h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3 font-mono text-sm font-semibold tracking-widest text-[var(--ink-primary)] uppercase placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:normal-case focus:border-[var(--accent)] focus:outline-none"
                       />
                     </div>
                     <button
                       type="submit"
                       disabled={authLoading || !user || lobbyAction !== null}
-                      className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-panel)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-recessed)] disabled:cursor-not-allowed disabled:opacity-50"
+                      className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-panel)] px-4 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-recessed)] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <span>{lobbyAction === 'join' ? 'Bergabung...' : 'Gabung Room'}</span>
                       <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -670,32 +670,32 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           </section>
 
           {/* Right Guide Pane (5 cols) */}
-          <aside className="space-y-5 bg-[var(--bg-canvas)] p-6 lg:col-span-5">
+          <aside className="fresh-panel space-y-5 p-6 lg:col-span-5">
             <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
               Prosedur Sesi Multiplayer 1v1
             </h3>
-            <ol className="divide-y divide-[var(--border-hairline)] text-sm text-[var(--ink-secondary)]">
-              <li className="pb-3.5">
+            <ol className="space-y-4 text-sm text-[var(--ink-secondary)]">
+              <li className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
                 <div className="font-mono text-xs font-semibold text-[var(--accent)]">
-                  01. Bagikan ID Room
+                  01 · Bagikan ID Room
                 </div>
                 <p className="mt-1 text-xs leading-relaxed">
                   Salin kode ID Room atau tautan undangan lalu kirim ke teman Anda (dibatasi
                   maksimal 2 pemain per room).
                 </p>
               </li>
-              <li className="py-3.5">
+              <li className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
                 <div className="font-mono text-xs font-semibold text-[var(--accent)]">
-                  02. Sinyal &amp; Audio Real-Time
+                  02 · Sinyal &amp; Audio Real-Time
                 </div>
                 <p className="mt-1 text-xs leading-relaxed">
                   Setiap ketukan sakelar telegraf lawan langsung memancarkan bunyi nada dan lampu
                   indikator di layar Anda.
                 </p>
               </li>
-              <li className="pt-3.5">
+              <li className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
                 <div className="font-mono text-xs font-semibold text-[var(--accent)]">
-                  03. Obrolan &amp; Duel Adu Cepat
+                  03 · Obrolan &amp; Duel Adu Cepat
                 </div>
                 <p className="mt-1 text-xs leading-relaxed">
                   Kirim pesan Morse dua arah atau mulai Duel Adu Cepat 5 ronde untuk bertanding
@@ -716,22 +716,22 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
     : '';
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {errorMsg && (
-        <div className="flex items-start gap-2.5 border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-3 text-sm text-[var(--status-err-text)]">
+        <div className="flex items-start gap-2.5 rounded-2xl border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-3 text-sm text-[var(--status-err-text)]">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{errorMsg}</span>
         </div>
       )}
 
       {/* Room Top Bar */}
-      <section className="flex flex-wrap items-center justify-between gap-4 border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-5 py-4">
+      <section className="fresh-panel flex flex-wrap items-center justify-between gap-4 px-5 py-4">
         <div className="flex flex-wrap items-center gap-4">
           <div>
             <div className="flex items-center gap-2 font-mono text-[11px] text-[var(--ink-muted)]">
               <span>ID Room · {playerCount} / 2 Pemain</span>
               <span>·</span>
-              <span className="text-[var(--status-ok-text)]">Terhubung</span>
+              <span className="font-semibold text-[var(--status-ok-text)]">Terhubung</span>
             </div>
             <div className="font-mono text-xl font-bold tracking-widest text-[var(--ink-primary)]">
               {room.roomId}
@@ -742,7 +742,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             <button
               type="button"
               onClick={() => void handleCopyInvite('id')}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
             >
               {copiedType === 'id' ? (
                 <>
@@ -760,7 +760,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             <button
               type="button"
               onClick={() => void handleCopyInvite('link')}
-              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
             >
               {copiedType === 'link' ? (
                 <>
@@ -778,13 +778,13 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex border border-[var(--border-hairline)] bg-[var(--bg-recessed)] p-1">
+          <div className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-recessed)] p-1">
             <button
               type="button"
               onClick={() => void switchRoomMode(room.roomId, 'chat' satisfies RoomMode)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
                 room.mode === 'chat'
-                  ? 'bg-[var(--bg-panel)] text-[var(--ink-primary)]'
+                  ? 'bg-[var(--bg-panel)] text-[var(--ink-primary)] shadow-sm'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
@@ -794,9 +794,9 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
             <button
               type="button"
               onClick={() => void switchRoomMode(room.roomId, 'duel' satisfies RoomMode)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
                 room.mode === 'duel'
-                  ? 'bg-[var(--bg-panel)] text-[var(--ink-primary)]'
+                  ? 'bg-[var(--bg-panel)] text-[var(--ink-primary)] shadow-sm'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
@@ -808,7 +808,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           <button
             type="button"
             onClick={() => setMuteOpponentAudio((v) => !v)}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
           >
             {muteOpponentAudio ? (
               <>
@@ -826,7 +826,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           <button
             type="button"
             onClick={() => void handleLeaveRoom()}
-            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[4px] border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-[var(--status-err-text)]"
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-[var(--status-err-text)] transition-opacity hover:opacity-90"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Keluar</span>
@@ -834,18 +834,18 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         </div>
       </section>
 
-      {/* Dual 1v1 Signal Matrix */}
-      <section className="grid grid-cols-1 gap-px border border-[var(--border-hairline)] bg-[var(--border-hairline)] md:grid-cols-2">
+      {/* Dual 1v1 Signal Cards */}
+      <section className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {/* Me */}
-        <div className="bg-[var(--bg-panel)] p-5">
+        <div className="fresh-panel p-5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3">
               <span
                 aria-hidden="true"
-                className={`inline-block h-4 w-4 rounded-[2px] border transition-colors ${
+                className={`inline-block h-4 w-4 rounded-full border transition-all ${
                   isLocalKeyDown
-                    ? 'border-[var(--signal-dit)] bg-[var(--signal-dit)]'
-                    : 'border-[var(--border-hairline)] bg-[var(--bg-recessed)]'
+                    ? 'border-[var(--signal-dit)] bg-[var(--signal-dit)] ring-4 ring-[var(--accent-soft)]'
+                    : 'border-[var(--border-strong)] bg-[var(--bg-recessed)]'
                 }`}
               />
               <div>
@@ -858,11 +858,11 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               </div>
             </div>
             <span className="font-mono text-xs font-semibold text-[var(--ink-primary)]">
-              {isLocalKeyDown ? '● Mengirim' : 'Siaga'}
+              {isLocalKeyDown ? 'Mengirim' : 'Siaga'}
             </span>
           </div>
           {room.mode === 'chat' && (
-            <div className="mt-3 border-t border-[var(--border-hairline)] pt-2.5 font-mono text-xs text-[var(--ink-secondary)]">
+            <div className="mt-3 rounded-xl bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--ink-secondary)]">
               Ketikan Anda: {combinedChatMorse || '—'}
               {decodedChatDraft.text ? ` (${decodedChatDraft.text})` : ''}
             </div>
@@ -870,17 +870,17 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
         </div>
 
         {/* Opponent */}
-        <div className="bg-[var(--bg-panel)] p-5">
+        <div className="fresh-panel p-5">
           {opponent ? (
             <>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-3">
                   <span
                     aria-hidden="true"
-                    className={`inline-block h-4 w-4 rounded-[2px] border transition-colors ${
+                    className={`inline-block h-4 w-4 rounded-full border transition-all ${
                       remoteFlashLit
-                        ? 'border-[var(--accent)] bg-[var(--accent)]'
-                        : 'border-[var(--border-hairline)] bg-[var(--bg-recessed)]'
+                        ? 'border-[var(--accent)] bg-[var(--accent)] ring-4 ring-[var(--accent-soft)]'
+                        : 'border-[var(--border-strong)] bg-[var(--bg-recessed)]'
                     }`}
                   />
                   <div>
@@ -897,11 +897,11 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     remoteFlashLit ? 'text-[var(--accent)]' : 'text-[var(--ink-secondary)]'
                   }`}
                 >
-                  {remoteFlashLit ? '● Mengetuk' : 'Terhubung'}
+                  {remoteFlashLit ? 'Mengetuk' : 'Terhubung'}
                 </span>
               </div>
               {room.mode === 'chat' && (
-                <div className="mt-3 border-t border-[var(--border-hairline)] pt-2.5 font-mono text-xs text-[var(--ink-secondary)]">
+                <div className="mt-3 rounded-xl bg-[var(--bg-canvas)] px-3 py-2 font-mono text-xs text-[var(--ink-secondary)]">
                   Ketikan lawan: {opponent.liveBuffer || '—'}
                   {parsedOpponentBuffer ? ` (${parsedOpponentBuffer})` : ''}
                 </div>
@@ -923,9 +923,9 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
       {/* Sub-mode A: Telegraph Chat */}
       {room.mode === 'chat' && (
-        <div className="grid grid-cols-1 divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)] bg-[var(--bg-panel)] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-          <section className="space-y-5 p-6 lg:col-span-7">
-            <div className="flex items-center justify-between gap-2">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <section className="fresh-panel space-y-5 p-5 sm:p-6 lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
                 Kirim Sinyal Telegraf
               </h3>
@@ -973,7 +973,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               }}
             />
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4">
               <div className="min-w-0 flex-1">
                 <div className="text-xs text-[var(--ink-muted)]">Draf Pesan Ketukan</div>
                 <div className="truncate text-sm font-semibold text-[var(--ink-primary)]">
@@ -991,7 +991,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     setChatMorseStream('');
                   }}
                   disabled={!combinedChatMorse}
-                  className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--ink-primary)] disabled:opacity-40"
+                  className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3 py-2 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] disabled:opacity-40"
                 >
                   Hapus
                 </button>
@@ -999,7 +999,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   type="button"
                   onClick={handleSendMorseChat}
                   disabled={!combinedChatMorse}
-                  className="inline-flex items-center gap-1.5 rounded-[4px] bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] shadow-sm hover:bg-[var(--accent-hover)] disabled:opacity-40"
                 >
                   <Send className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Kirim Pesan</span>
@@ -1014,12 +1014,12 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 value={quickTextInput}
                 onChange={(e) => setQuickTextInput(e.target.value)}
                 placeholder="Atau ketik teks biasa untuk langsung dikirim sebagai Morse..."
-                className="h-10 flex-1 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--border-strong)] focus:bg-[var(--bg-panel)] focus:outline-none"
+                className="h-10 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--accent)] focus:bg-[var(--bg-panel)] focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={!quickTextInput.trim()}
-                className="inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border-strong)] bg-[var(--bg-panel)] px-4 py-2 text-xs font-semibold whitespace-nowrap text-[var(--ink-primary)] hover:bg-[var(--bg-recessed)] disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-panel)] px-4 py-2 text-xs font-semibold whitespace-nowrap text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-recessed)] disabled:opacity-40"
               >
                 <span>Kirim Teks</span>
               </button>
@@ -1027,8 +1027,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           </section>
 
           {/* Right: Message Ledger */}
-          <section className="flex flex-col bg-[var(--bg-canvas)] lg:col-span-5">
-            <div className="border-b border-[var(--border-hairline)] bg-[var(--bg-panel)] px-5 py-4">
+          <section className="fresh-panel flex flex-col overflow-hidden lg:col-span-5">
+            <div className="border-b border-[var(--border-hairline)] px-5 py-4">
               <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
                 Riwayat Pesan Room
               </h3>
@@ -1037,7 +1037,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               </p>
             </div>
 
-            <div className="max-h-[460px] flex-1 divide-y divide-[var(--border-hairline)] overflow-y-auto">
+            <div className="max-h-[460px] flex-1 space-y-2.5 overflow-y-auto bg-[var(--bg-canvas)]/50 p-4">
               {messages.length === 0 ? (
                 <div className="flex min-h-[260px] items-center justify-center p-6 text-center text-xs text-[var(--ink-muted)]">
                   Belum ada pesan. Ketuk sakelar telegraf atau ketik teks untuk menyapa lawan.
@@ -1048,8 +1048,10 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   return (
                     <div
                       key={msg.id}
-                      className={`p-4 ${
-                        isMine ? 'bg-[var(--bg-panel)]' : 'bg-[var(--accent-soft)]/50'
+                      className={`rounded-2xl border p-3.5 ${
+                        isMine
+                          ? 'border-[var(--border-hairline)] bg-[var(--bg-panel)]'
+                          : 'border-[var(--accent)]/30 bg-[var(--accent-soft)]/55'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2 text-xs">
@@ -1087,14 +1089,14 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
       {/* Sub-mode B: 1v1 Speed Duel Arena */}
       {room.mode === 'duel' && (
-        <section className="border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-6">
+        <section className="fresh-panel p-5 sm:p-6">
           {room.duel.status === 'idle' && (
             <div className="mx-auto max-w-xl space-y-6 py-4 text-center">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-[4px] bg-[var(--accent-soft)] text-[var(--accent)]">
-                <Swords className="h-6 w-6" aria-hidden="true" />
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+                <Swords className="h-7 w-7" aria-hidden="true" />
               </div>
               <div>
-                <h3 className="text-xl font-semibold text-[var(--ink-primary)]">
+                <h3 className="text-xl font-bold text-[var(--ink-primary)]">
                   Duel Adu Cepat 1v1 (5 Ronde)
                 </h3>
                 <p className="mt-1 text-sm text-[var(--ink-secondary)]">
@@ -1102,23 +1104,20 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-px border border-[var(--border-hairline)] bg-[var(--border-hairline)] text-left sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 text-left sm:grid-cols-2">
                 <button
                   type="button"
                   onClick={() => setSelectedDuelType('ketuk')}
-                  className={`relative p-4 transition-colors ${
+                  className={`rounded-2xl border p-4 transition-all ${
                     selectedDuelType === 'ketuk'
-                      ? 'bg-[var(--bg-panel)]'
-                      : 'bg-[var(--bg-canvas)] hover:bg-[var(--bg-panel)]'
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)]/50 shadow-sm ring-1 ring-[var(--accent)]/25'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--border-strong)]'
                   }`}
                 >
-                  {selectedDuelType === 'ketuk' && (
-                    <span className="absolute top-0 right-0 left-0 h-[3px] bg-[var(--accent)]" />
-                  )}
                   <div className="text-sm font-semibold text-[var(--ink-primary)]">
                     Duel Ketuk Telegraf
                   </div>
-                  <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
                     Balapan mengetuk titik dan garis sesuai karakter target tercepat.
                   </p>
                 </button>
@@ -1126,19 +1125,16 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setSelectedDuelType('tebak')}
-                  className={`relative p-4 transition-colors ${
+                  className={`rounded-2xl border p-4 transition-all ${
                     selectedDuelType === 'tebak'
-                      ? 'bg-[var(--bg-panel)]'
-                      : 'bg-[var(--bg-canvas)] hover:bg-[var(--bg-panel)]'
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)]/50 shadow-sm ring-1 ring-[var(--accent)]/25'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--border-strong)]'
                   }`}
                 >
-                  {selectedDuelType === 'tebak' && (
-                    <span className="absolute top-0 right-0 left-0 h-[3px] bg-[var(--accent)]" />
-                  )}
                   <div className="text-sm font-semibold text-[var(--ink-primary)]">
                     Duel Tebak Suara &amp; Simbol
                   </div>
-                  <p className="mt-1 text-xs text-[var(--ink-secondary)]">
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--ink-secondary)]">
                     Dengarkan suara kode Morse dan pilih huruf paling cepat dan tepat.
                   </p>
                 </button>
@@ -1152,7 +1148,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     if (err instanceof RoomBusinessError) setErrorMsg(err.message);
                   })
                 }
-                className="inline-flex min-h-[46px] items-center gap-2 rounded-[4px] bg-[var(--accent)] px-6 py-2.5 text-sm font-semibold text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-[var(--accent)] px-6 py-2.5 text-sm font-semibold text-[var(--accent-ink)] shadow-sm transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Play className="h-4 w-4" aria-hidden="true" />
                 <span>
@@ -1163,8 +1159,8 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
           )}
 
           {room.duel.status === 'playing' && (
-            <div className="space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-3 font-mono text-xs tabular-nums">
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-1 font-mono text-xs tabular-nums">
                 <span className="font-semibold text-[var(--ink-primary)]">
                   Ronde {room.duel.round} / {room.duel.maxRounds} ·{' '}
                   {room.duel.duelType === 'ketuk' ? 'Duel Ketuk' : 'Duel Tebak Suara'}
@@ -1176,7 +1172,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
               {room.duel.duelType === 'ketuk' ? (
                 <div className="space-y-5">
-                  <div className="flex flex-col items-center justify-center border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6 text-center">
+                  <div className="flex flex-col items-center justify-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6 text-center">
                     <span className="text-xs text-[var(--ink-secondary)]">
                       Ketuk kode Morse berikut secepat mungkin
                     </span>
@@ -1198,7 +1194,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   </div>
 
                   {myWrongAnswer && (
-                    <div className="border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-3.5 py-2 text-center text-xs font-medium text-[var(--status-err-text)]">
+                    <div className="rounded-xl border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-3.5 py-2.5 text-center text-xs font-medium text-[var(--status-err-text)]">
                       Ketukan sebelumnya belum cocok. Hapus dan ketuk ulang.
                     </div>
                   )}
@@ -1223,7 +1219,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setDuelTapBuffer('')}
-                      className="inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium text-[var(--ink-primary)]"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs font-medium text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
                     >
                       <Delete className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Reset Ketukan</span>
@@ -1232,7 +1228,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                       type="button"
                       onClick={handleDuelSubmitTap}
                       disabled={!duelTapBuffer}
-                      className="rounded-[4px] bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] disabled:opacity-40"
+                      className="rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-ink)] shadow-sm transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-40"
                     >
                       Kirim Jawaban
                     </button>
@@ -1240,7 +1236,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 </div>
               ) : (
                 <div className="mx-auto max-w-xl space-y-5">
-                  <div className="flex flex-col items-center justify-center border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6 text-center">
+                  <div className="flex flex-col items-center justify-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6 text-center">
                     <div className="flex items-center gap-2">
                       {room.duel.targetCode.split('').map((sym, idx) =>
                         sym === '.' ? (
@@ -1251,7 +1247,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                         ) : (
                           <span
                             key={idx}
-                            className="inline-block h-4 w-10 rounded-[2px] bg-[var(--signal-dah)]"
+                            className="inline-block h-4 w-10 rounded-full bg-[var(--signal-dah)]"
                           />
                         ),
                       )}
@@ -1267,7 +1263,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                           audioSettings,
                         )
                       }
-                      className="mt-3 inline-flex items-center gap-1.5 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-semibold text-[var(--accent)] hover:border-[var(--border-strong)]"
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3.5 py-1.5 text-xs font-semibold text-[var(--accent)] transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]"
                     >
                       <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>Putar Ulang Suara</span>
@@ -1275,11 +1271,11 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                   </div>
 
                   {myWrongAnswer ? (
-                    <div className="border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-3 text-center text-sm font-medium text-[var(--status-err-text)]">
+                    <div className="rounded-xl border border-[var(--status-err-border)] bg-[var(--status-err-bg)] px-4 py-3 text-center text-sm font-medium text-[var(--status-err-text)]">
                       Pilihan Anda ({myWrongAnswer}) kurang tepat. Menunggu jawaban lawan...
                     </div>
                   ) : (
-                    <div className="grid grid-cols-2 gap-px border border-[var(--border-hairline)] bg-[var(--border-hairline)] sm:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                       {room.duel.options.map((opt) => (
                         <button
                           key={opt}
@@ -1289,7 +1285,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                               void submitDuelAnswer(room.roomId, user.uid, opt).catch(() => {});
                             }
                           }}
-                          className="flex min-h-[64px] items-center justify-center bg-[var(--bg-panel)] text-2xl font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-canvas)]"
+                          className="flex min-h-[68px] items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] text-2xl font-bold text-[var(--ink-primary)] transition-all hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/50"
                         >
                           {opt}
                         </button>
@@ -1306,7 +1302,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               <div className="font-mono text-xs font-semibold text-[var(--ink-muted)] tabular-nums">
                 Hasil Ronde {room.duel.round} / {room.duel.maxRounds}
               </div>
-              <h3 className="text-xl font-semibold text-[var(--ink-primary)]">
+              <h3 className="text-xl font-bold text-[var(--ink-primary)]">
                 {room.duel.roundWinnerName
                   ? `${room.duel.roundWinnerName} memenangkan ronde ini!`
                   : 'Belum ada pemenang di ronde ini'}
@@ -1320,7 +1316,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
               <button
                 type="button"
                 onClick={() => void advanceDuelRound(room.roomId).catch(() => {})}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-[4px] bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-ink)] shadow-sm hover:bg-[var(--accent-hover)]"
               >
                 <span>Lanjut ke Ronde {room.duel.round + 1}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -1330,11 +1326,11 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
 
           {room.duel.status === 'finished' && (
             <div className="mx-auto max-w-lg space-y-5 py-4 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[4px] bg-[var(--accent-soft)] text-[var(--accent)]">
+              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
                 <Trophy className="h-7 w-7" aria-hidden="true" />
               </div>
               <div>
-                <h3 className="text-2xl font-semibold text-[var(--ink-primary)]">
+                <h3 className="text-2xl font-bold text-[var(--ink-primary)]">
                   {room.duel.matchWinnerId && room.duel.matchWinnerId === user?.uid
                     ? 'Selamat, Anda Menang!'
                     : room.duel.matchWinnerId
@@ -1355,7 +1351,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                       if (err instanceof RoomBusinessError) setErrorMsg(err.message);
                     })
                   }
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-[4px] bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2.5 text-sm font-semibold text-[var(--accent-ink)] shadow-sm hover:bg-[var(--accent-hover)]"
                 >
                   <RotateCcw className="h-4 w-4" aria-hidden="true" />
                   <span>Main Lagi</span>
@@ -1363,7 +1359,7 @@ export const MultiplayerView: React.FC<MultiplayerViewProps> = ({
                 <button
                   type="button"
                   onClick={() => void resetDuelMatch(room.roomId, true).catch(() => {})}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-5 py-2.5 text-sm font-semibold text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-5 py-2.5 text-sm font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
                 >
                   <MessageSquare className="h-4 w-4" aria-hidden="true" />
                   <span>Kembali ke Obrolan</span>

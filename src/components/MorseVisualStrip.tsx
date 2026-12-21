@@ -17,14 +17,14 @@ export const MorseVisualStrip: React.FC<MorseVisualStripProps> = ({
 }) => {
   if (tokens.length === 0) {
     return (
-      <div className="flex min-h-[96px] items-center justify-center border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-6 text-center text-sm text-[var(--ink-muted)]">
+      <div className="flex min-h-[104px] items-center justify-center rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-panel)]/70 px-5 py-6 text-center text-sm text-[var(--ink-muted)]">
         {emptyMessage}
       </div>
     );
   }
 
   return (
-    <div className="flex flex-wrap gap-px border border-[var(--border-hairline)] bg-[var(--border-hairline)]">
+    <div className="flex flex-wrap gap-2">
       {tokens.map((token, tIdx) => {
         const isCurrentToken = cursor?.tokenIndex === tIdx;
 
@@ -33,10 +33,10 @@ export const MorseVisualStrip: React.FC<MorseVisualStripProps> = ({
             <div
               key={token.id}
               aria-label="Pemisah kata"
-              className={`flex min-w-[48px] flex-col items-center justify-center px-3 py-2.5 transition-colors ${
+              className={`flex min-w-[52px] flex-col items-center justify-center rounded-xl px-3 py-2.5 transition-colors ${
                 isCurrentToken
                   ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                  : 'bg-[var(--bg-recessed)] text-[var(--ink-muted)]'
+                  : 'bg-[var(--bg-recessed)]/80 text-[var(--ink-muted)]'
               }`}
             >
               <span className="font-mono text-xs font-semibold">/</span>
@@ -56,20 +56,16 @@ export const MorseVisualStrip: React.FC<MorseVisualStripProps> = ({
                 ? `Klik untuk memutar suara huruf ${token.char} (${token.code})`
                 : `Karakter ${token.char} tidak tersedia di kode Morse standar`
             }
-            className={`group relative flex min-w-[56px] flex-col items-center justify-between px-3 py-2.5 text-left transition-colors focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] ${
+            className={`group relative flex min-w-[62px] flex-col items-center justify-between rounded-xl border px-3 py-2.5 text-left transition-all duration-150 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
               !token.supported
-                ? 'cursor-not-allowed bg-[var(--status-err-bg)] text-[var(--status-err-text)]'
+                ? 'cursor-not-allowed border-[var(--status-err-border)] bg-[var(--status-err-bg)] text-[var(--status-err-text)]'
                 : isCurrentToken
-                  ? 'bg-[var(--accent-soft)]'
-                  : 'bg-[var(--bg-panel)] hover:bg-[var(--bg-canvas)]'
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] -translate-y-0.5'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-panel)] hover:-translate-y-0.5 hover:border-[var(--border-strong)]'
             }`}
           >
-            {isCurrentToken && (
-              <span className="absolute top-0 right-0 left-0 h-[2px] bg-[var(--accent)]" />
-            )}
-
             <span
-              className={`text-sm font-semibold tracking-wide ${
+              className={`text-sm font-bold tracking-wide ${
                 !token.supported
                   ? 'text-[var(--status-err-text)]'
                   : isCurrentToken
@@ -89,7 +85,7 @@ export const MorseVisualStrip: React.FC<MorseVisualStripProps> = ({
                     return (
                       <span
                         key={sIdx}
-                        className={`inline-block h-2 w-2 rounded-full transition-transform duration-75 ${
+                        className={`inline-block h-2.5 w-2.5 rounded-full transition-transform duration-100 ${
                           isActiveSym
                             ? 'scale-125 bg-[var(--accent)]'
                             : 'bg-[var(--signal-dit)]'
@@ -100,7 +96,7 @@ export const MorseVisualStrip: React.FC<MorseVisualStripProps> = ({
                   return (
                     <span
                       key={sIdx}
-                      className={`inline-block h-2 w-5 rounded-[2px] transition-transform duration-75 ${
+                      className={`inline-block h-2.5 w-5 rounded-full transition-transform duration-100 ${
                         isActiveSym
                           ? 'scale-110 bg-[var(--accent)]'
                           : 'bg-[var(--signal-dah)]'

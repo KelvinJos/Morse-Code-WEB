@@ -18,9 +18,9 @@ export const AudioControlBar: React.FC<AudioControlBarProps> = ({
   return (
     <section
       aria-label="Kalibrasi audio dan kecepatan"
-      className="border border-[var(--border-hairline)] bg-[var(--bg-panel)]"
+      className="fresh-panel overflow-hidden"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-5 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-6 py-4">
         <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
           Kalibrasi Audio &amp; Kecepatan
         </h3>
@@ -37,7 +37,7 @@ export const AudioControlBar: React.FC<AudioControlBarProps> = ({
         }`}
       >
         {/* WPM Control */}
-        <div className="p-5">
+        <div className="p-6">
           <div className="flex items-baseline justify-between gap-2">
             <label
               htmlFor="audio-wpm"
@@ -46,13 +46,13 @@ export const AudioControlBar: React.FC<AudioControlBarProps> = ({
               Kecepatan Ketuk
             </label>
             <div className="font-mono tabular-nums">
-              <span className="text-xl font-semibold text-[var(--ink-primary)]">
+              <span className="text-xl font-bold text-[var(--ink-primary)]">
                 {settings.wpm}
               </span>
               <span className="ml-1 text-xs text-[var(--ink-muted)]">WPM</span>
             </div>
           </div>
-          <div className="mt-3">
+          <div className="mt-4">
             <input
               id="audio-wpm"
               type="range"
@@ -64,14 +64,14 @@ export const AudioControlBar: React.FC<AudioControlBarProps> = ({
               className="instrument-slider"
             />
           </div>
-          <div className="mt-2 flex justify-between font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">
+          <div className="mt-2.5 flex justify-between font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">
             <span>5 WPM</span>
             <span>30 WPM</span>
           </div>
         </div>
 
         {/* Frequency Control */}
-        <div className="p-5">
+        <div className="p-6">
           <div className="flex items-baseline justify-between gap-2">
             <label
               htmlFor="audio-freq"
@@ -80,13 +80,13 @@ export const AudioControlBar: React.FC<AudioControlBarProps> = ({
               Frekuensi Nada
             </label>
             <div className="font-mono tabular-nums">
-              <span className="text-xl font-semibold text-[var(--ink-primary)]">
+              <span className="text-xl font-bold text-[var(--ink-primary)]">
                 {settings.frequency}
               </span>
               <span className="ml-1 text-xs text-[var(--ink-muted)]">Hz</span>
             </div>
           </div>
-          <div className="mt-3">
+          <div className="mt-4">
             <input
               id="audio-freq"
               type="range"
@@ -98,14 +98,14 @@ export const AudioControlBar: React.FC<AudioControlBarProps> = ({
               className="instrument-slider"
             />
           </div>
-          <div className="mt-2 flex justify-between font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">
+          <div className="mt-2.5 flex justify-between font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">
             <span>400 Hz</span>
             <span>900 Hz</span>
           </div>
         </div>
 
         {/* Volume Control */}
-        <div className="p-5">
+        <div className="p-6">
           <div className="flex items-baseline justify-between gap-2">
             <label
               htmlFor="audio-vol"
@@ -114,13 +114,13 @@ export const AudioControlBar: React.FC<AudioControlBarProps> = ({
               Volume Sinyal
             </label>
             <div className="font-mono tabular-nums">
-              <span className="text-xl font-semibold text-[var(--ink-primary)]">
+              <span className="text-xl font-bold text-[var(--ink-primary)]">
                 {Math.round(settings.volume * 100)}
               </span>
               <span className="ml-0.5 text-xs text-[var(--ink-muted)]">%</span>
             </div>
           </div>
-          <div className="mt-3">
+          <div className="mt-4">
             <input
               id="audio-vol"
               type="range"
@@ -132,7 +132,7 @@ export const AudioControlBar: React.FC<AudioControlBarProps> = ({
               className="instrument-slider"
             />
           </div>
-          <div className="mt-2 flex justify-between font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">
+          <div className="mt-2.5 flex justify-between font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">
             <span>10%</span>
             <span>100%</span>
           </div>

@@ -172,15 +172,15 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Hardware Status Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-3">
+      {/* Live Buffer Status Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-3.5">
         <div className="flex items-center gap-3">
           <span
             aria-hidden="true"
-            className={`inline-block h-3.5 w-3.5 rounded-[2px] border transition-colors ${
+            className={`inline-block h-3.5 w-3.5 rounded-full transition-colors duration-100 ${
               isPressed
-                ? 'border-[var(--accent)] bg-[var(--accent)]'
-                : 'border-[var(--border-hairline)] bg-[var(--bg-recessed)]'
+                ? 'bg-[var(--accent)] ring-4 ring-[var(--accent-soft)]'
+                : 'bg-[var(--bg-recessed)]'
             }`}
           />
           <div>
@@ -212,10 +212,10 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
             <button
               type="button"
               onClick={() => onToggleAutoCommit(!autoCommit)}
-              className={`rounded-[4px] border px-2.5 py-1 text-xs font-medium whitespace-nowrap transition-colors ${
+              className={`rounded-lg border px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors ${
                 autoCommit
-                  ? 'border-[var(--border-strong)] bg-[var(--bg-recessed)] text-[var(--ink-primary)]'
-                  : 'border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                  ? 'border-[var(--accent)]/40 bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
               Jeda Otomatis: {autoCommit ? 'Aktif' : 'Manual'}
@@ -224,29 +224,29 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
         </div>
       </div>
 
-      {/* Hold Duration Calibration Ruler */}
-      <div className="space-y-1.5">
+      {/* Hold Duration Gauge */}
+      <div className="space-y-2">
         <div className="flex items-center justify-between text-xs text-[var(--ink-secondary)] tabular-nums">
           <span>Ambang Batas Titik / Garis: {ditMaxMs} ms</span>
           <span className="font-mono font-semibold text-[var(--ink-primary)]">{holdMs} ms</span>
         </div>
-        <div className="relative h-2 w-full overflow-hidden bg-[var(--bg-recessed)]">
+        <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-recessed)]">
           <div
-            className={`h-full transition-colors duration-75 ${
-              isCurrentDah ? 'bg-[var(--signal-dah)]' : 'bg-[var(--signal-dit)]'
+            className={`h-full rounded-full transition-colors duration-75 ${
+              isCurrentDah ? 'bg-[var(--signal-dah)]' : 'bg-[var(--accent)]'
             }`}
             style={{ width: `${gaugePercent}%` }}
           />
           <div
-            className="absolute top-0 bottom-0 w-[2px] bg-[var(--accent)]"
+            className="absolute top-0 bottom-0 w-[2px] bg-[var(--ink-primary)]/60"
             style={{ left: `${thresholdPercent}%` }}
             title={`Batas Dit / Dah: ${ditMaxMs} ms`}
           />
         </div>
       </div>
 
-      {/* Tactile Mechanical Keycap */}
-      <div className="bg-[var(--bg-recessed)] p-1.5">
+      {/* Tactile Rounded Keycap */}
+      <div className="rounded-2xl bg-[var(--bg-recessed)]/85 p-1.5">
         <button
           type="button"
           onPointerDown={(e) => {
@@ -259,18 +259,18 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
             handlePressEnd();
           }}
           onPointerCancel={handlePressEnd}
-          className={`flex w-full touch-none select-none flex-col items-center justify-center rounded-[4px] border transition-transform duration-75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
-            compact ? 'min-h-[96px] px-4 py-4' : 'min-h-[136px] px-6 py-7'
+          className={`flex w-full touch-none select-none flex-col items-center justify-center rounded-xl border transition-all duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+            compact ? 'min-h-[100px] px-4 py-4' : 'min-h-[144px] px-6 py-8'
           } ${
             isPressed
-              ? 'translate-y-[2px] border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--ink-primary)]'
-              : 'border-[var(--border-strong)] bg-[var(--bg-panel)] text-[var(--ink-primary)] hover:bg-[var(--bg-canvas)]'
+              ? 'translate-y-[2px] border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+              : 'border-[var(--border-hairline)] bg-[var(--bg-panel)] text-[var(--ink-primary)] shadow-sm hover:border-[var(--border-strong)]'
           }`}
         >
-          <span className="text-base font-semibold tracking-tight">
+          <span className="text-base font-bold tracking-tight">
             {isPressed ? 'Lepas untuk Mengirim Sinyal' : 'Tekan & Tahan Sakelar Telegraf'}
           </span>
-          <span className="mt-1 text-xs text-[var(--ink-secondary)]">
+          <span className="mt-1.5 text-xs text-[var(--ink-secondary)]">
             {enableKeyboard
               ? 'Klik, sentuh, atau tahan tombol Spasi · Cepat = Titik, Lama = Garis'
               : 'Ketuk singkat untuk Titik (.) · Tahan lebih lama untuk Garis (-)'}
@@ -278,8 +278,8 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
         </button>
       </div>
 
-      {/* Machined Keypad Strip */}
-      <div className="grid grid-cols-2 gap-px border border-[var(--border-hairline)] bg-[var(--border-hairline)] sm:grid-cols-5">
+      {/* Airy Control Pad */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         <button
           type="button"
           onClick={() => {
@@ -289,7 +289,7 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
             onAppendSymbol('.');
             scheduleAutoTimers();
           }}
-          className="flex min-h-[44px] items-center justify-center gap-2 bg-[var(--bg-panel)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-canvas)]"
+          className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-canvas)]"
         >
           <span className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--signal-dit)]" />
           <span>Titik (.)</span>
@@ -304,9 +304,9 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
             onAppendSymbol('-');
             scheduleAutoTimers();
           }}
-          className="flex min-h-[44px] items-center justify-center gap-2 bg-[var(--bg-panel)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-canvas)]"
+          className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-canvas)]"
         >
-          <span className="inline-block h-2.5 w-5 rounded-[2px] bg-[var(--signal-dah)]" />
+          <span className="inline-block h-2.5 w-5 rounded-full bg-[var(--signal-dah)]" />
           <span>Garis (-)</span>
         </button>
 
@@ -316,7 +316,7 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
             clearAutoTimers();
             onCommitChar();
           }}
-          className="flex min-h-[44px] items-center justify-center gap-1.5 bg-[var(--bg-panel)] px-3 py-2 text-xs font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-canvas)] hover:text-[var(--ink-primary)]"
+          className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
         >
           <Check className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Tutup Huruf</span>
@@ -329,7 +329,7 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
             onCommitChar();
             onWordSpace();
           }}
-          className="flex min-h-[44px] items-center justify-center gap-1.5 bg-[var(--bg-panel)] px-3 py-2 text-xs font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-canvas)] hover:text-[var(--ink-primary)]"
+          className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
         >
           <Space className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Spasi Kata</span>
@@ -341,7 +341,7 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
             clearAutoTimers();
             onBackspace();
           }}
-          className="col-span-2 flex min-h-[44px] items-center justify-center gap-1.5 bg-[var(--bg-panel)] px-3 py-2 text-xs font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:bg-[var(--status-err-bg)] hover:text-[var(--status-err-text)] sm:col-span-1"
+          className="col-span-2 flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:border-[var(--status-err-border)] hover:bg-[var(--status-err-bg)] hover:text-[var(--status-err-text)] sm:col-span-1"
         >
           <Delete className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Hapus</span>

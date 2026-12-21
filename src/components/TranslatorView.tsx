@@ -197,7 +197,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
       {/* Direction Segmented Switch & Quick Presets */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div
-          className="inline-flex border border-[var(--border-hairline)] bg-[var(--bg-recessed)] p-1"
+          className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-recessed)]/85 p-1"
           role="tablist"
           aria-label="Arah terjemahan"
         >
@@ -206,9 +206,9 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
             role="tab"
             aria-selected={direction === 'text-to-morse'}
             onClick={() => handleDirectionChange('text-to-morse')}
-            className={`px-4 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
+            className={`rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all duration-150 ${
               direction === 'text-to-morse'
-                ? 'bg-[var(--bg-panel)] text-[var(--ink-primary)]'
+                ? 'bg-[var(--bg-panel)] text-[var(--ink-primary)] shadow-sm'
                 : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
             }`}
           >
@@ -219,9 +219,9 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
             role="tab"
             aria-selected={direction === 'morse-to-text'}
             onClick={() => handleDirectionChange('morse-to-text')}
-            className={`px-4 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
+            className={`rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all duration-150 ${
               direction === 'morse-to-text'
-                ? 'bg-[var(--bg-panel)] text-[var(--ink-primary)]'
+                ? 'bg-[var(--bg-panel)] text-[var(--ink-primary)] shadow-sm'
                 : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
             }`}
           >
@@ -243,7 +243,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
                   setMorseInput(parseTextToMorseTokens(preset.value).morseString);
                 }
               }}
-              className="font-mono font-medium whitespace-nowrap text-[var(--ink-secondary)] underline decoration-[var(--border-hairline)] underline-offset-4 transition-colors hover:text-[var(--accent)] hover:decoration-[var(--accent)]"
+              className="font-mono font-semibold whitespace-nowrap text-[var(--ink-secondary)] underline decoration-[var(--border-strong)]/50 underline-offset-4 transition-colors hover:text-[var(--accent)] hover:decoration-[var(--accent)]"
             >
               {preset.label}
             </button>
@@ -251,8 +251,8 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
         </div>
       </div>
 
-      {/* Unified Split Workbench (Zero nested cards) */}
-      <div className="grid grid-cols-1 divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)] bg-[var(--bg-panel)] lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+      {/* Unified Split Workbench */}
+      <div className="fresh-panel grid grid-cols-1 divide-y divide-[var(--border-hairline)] overflow-hidden lg:grid-cols-2 lg:divide-x lg:divide-y-0">
         {/* Left Pane: Input */}
         <section className="flex flex-col p-6">
           <div className="flex items-center justify-between gap-3">
@@ -271,7 +271,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
                   )
                 }
                 title="Tukar arah terjemahan"
-                className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:text-[var(--ink-primary)]"
+                className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-secondary)] transition-colors hover:text-[var(--accent)]"
               >
                 <ArrowLeftRight className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Tukar</span>
@@ -304,45 +304,45 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
                 ? 'Ketik huruf, angka, atau kalimat di sini...'
                 : 'Ketik titik (.) dan garis (-), pisahkan huruf dengan spasi dan kata dengan / ...'
             }
-            className={`mt-4 w-full flex-1 resize-y rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5 text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--border-strong)] focus:bg-[var(--bg-panel)] focus:outline-none ${
+            className={`mt-4 w-full flex-1 resize-y rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors focus:border-[var(--accent)] focus:bg-[var(--bg-panel)] focus:outline-none ${
               direction === 'morse-to-text' ? 'font-mono tracking-wider' : ''
             }`}
           />
 
           {direction === 'morse-to-text' && (
-            <div className="mt-3 grid grid-cols-2 gap-px border border-[var(--border-hairline)] bg-[var(--border-hairline)] sm:grid-cols-4">
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               <button
                 type="button"
                 onClick={() => insertMorseToken('.')}
-                className="min-h-[40px] bg-[var(--bg-panel)] px-3 py-1.5 font-mono text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-canvas)]"
+                className="min-h-[40px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3 py-1.5 font-mono text-xs font-semibold text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
               >
                 . Titik
               </button>
               <button
                 type="button"
                 onClick={() => insertMorseToken('-')}
-                className="min-h-[40px] bg-[var(--bg-panel)] px-3 py-1.5 font-mono text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-canvas)]"
+                className="min-h-[40px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3 py-1.5 font-mono text-xs font-semibold text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
               >
                 - Garis
               </button>
               <button
                 type="button"
                 onClick={() => insertMorseToken(' ')}
-                className="min-h-[40px] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-canvas)] hover:text-[var(--ink-primary)]"
+                className="min-h-[40px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
               >
                 Spasi Huruf
               </button>
               <button
                 type="button"
                 onClick={() => insertMorseToken('/')}
-                className="min-h-[40px] bg-[var(--bg-panel)] px-3 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-canvas)] hover:text-[var(--ink-primary)]"
+                className="min-h-[40px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--ink-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--ink-primary)]"
               >
                 / Spasi Kata
               </button>
             </div>
           )}
 
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3 text-xs text-[var(--ink-muted)]">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3.5 text-xs text-[var(--ink-muted)]">
             <span className="font-mono tabular-nums">
               {direction === 'text-to-morse'
                 ? `${textInput.length} karakter`
@@ -351,7 +351,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
             <button
               type="button"
               onClick={() => setShowKeyPad((v) => !v)}
-              className="inline-flex items-center gap-1.5 font-medium text-[var(--accent)] hover:underline"
+              className="inline-flex items-center gap-1.5 font-semibold text-[var(--accent)] hover:underline"
             >
               <Radio className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{showKeyPad ? 'Tutup Sakelar Telegraf' : 'Ketuk via Sakelar Telegraf'}</span>
@@ -359,7 +359,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
           </div>
 
           {direction === 'text-to-morse' && textParse.unsupportedChars.length > 0 && (
-            <div className="mt-3 flex items-start gap-2 border border-[var(--border-hairline)] bg-[var(--accent-soft)] px-3 py-2 text-xs text-[var(--ink-primary)]">
+            <div className="mt-3 flex items-start gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs text-[var(--ink-primary)]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
               <span>
                 Karakter di luar standar Morse:{' '}
@@ -369,7 +369,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
           )}
 
           {direction === 'morse-to-text' && morseParse.hasInvalid && (
-            <div className="mt-3 flex items-start gap-2 border border-[var(--border-hairline)] bg-[var(--accent-soft)] px-3 py-2 text-xs text-[var(--ink-primary)]">
+            <div className="mt-3 flex items-start gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs text-[var(--ink-primary)]">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" aria-hidden="true" />
               <span>Sebagian urutan titik/garis tidak cocok di kamus (ditandai ?).</span>
             </div>
@@ -440,7 +440,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
           </div>
 
           <div
-            className={`mt-4 min-h-[124px] flex-1 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 text-[var(--ink-primary)] ${
+            className={`mt-4 min-h-[132px] flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 text-[var(--ink-primary)] ${
               direction === 'text-to-morse'
                 ? 'font-mono text-lg leading-relaxed tracking-widest'
                 : 'text-lg leading-relaxed font-semibold tracking-wide'
@@ -460,7 +460,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
                 type="button"
                 onClick={handlePlayToggle}
                 disabled={activeTokens.filter((t) => t.supported && !t.isWordSpace).length === 0}
-                className="inline-flex min-h-[42px] items-center gap-2 rounded-[4px] bg-[var(--accent)] px-4 py-2 text-xs font-semibold whitespace-nowrap text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-semibold whitespace-nowrap text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {playbackStatus === 'playing' ? (
                   <>
@@ -479,7 +479,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
                 <button
                   type="button"
                   onClick={handleStop}
-                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3.5 py-2 text-xs font-medium whitespace-nowrap text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
+                  className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-4 py-2 text-xs font-semibold whitespace-nowrap text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
                 >
                   <Square className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Berhenti</span>
@@ -487,14 +487,14 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
               )}
             </div>
 
-            {/* Calibrated Signal Indicator */}
-            <div className="flex items-center gap-2">
+            {/* Live Audio Signal Indicator */}
+            <div className="flex items-center gap-2.5">
               <span
                 aria-hidden="true"
-                className={`inline-block h-3 w-3 rounded-[2px] border transition-colors ${
+                className={`inline-block h-3 w-3 rounded-full transition-colors duration-75 ${
                   isSignalLit
-                    ? 'border-[var(--accent)] bg-[var(--accent)]'
-                    : 'border-[var(--border-hairline)] bg-[var(--bg-recessed)]'
+                    ? 'bg-[var(--accent)] ring-4 ring-[var(--accent-soft)]'
+                    : 'bg-[var(--bg-recessed)]'
                 }`}
               />
               <span className="font-mono text-xs text-[var(--ink-secondary)]">
@@ -513,8 +513,8 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
 
       {/* Inline Telegraph Key Drawer */}
       {showKeyPad && (
-        <section className="border border-[var(--border-hairline)] bg-[var(--bg-panel)] p-6">
-          <div className="mb-4 flex items-center justify-between">
+        <section className="fresh-panel p-6">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
               Sakelar Telegraf Langsung
             </h3>
@@ -537,7 +537,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
       )}
 
       {/* Visual Rhythm Tape */}
-      <section className="space-y-3">
+      <section className="space-y-3.5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
             <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
@@ -549,11 +549,11 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
           </div>
           <div className="flex items-center gap-4 text-xs text-[var(--ink-secondary)]">
             <span className="flex items-center gap-1.5">
-              <span className="inline-block h-2 w-2 rounded-full bg-[var(--signal-dit)]" />
+              <span className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--signal-dit)]" />
               Titik (1 unit)
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="inline-block h-2 w-5 rounded-[2px] bg-[var(--signal-dah)]" />
+              <span className="inline-block h-2.5 w-5 rounded-full bg-[var(--signal-dah)]" />
               Garis (3 unit)
             </span>
           </div>

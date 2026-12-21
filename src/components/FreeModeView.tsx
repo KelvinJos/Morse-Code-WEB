@@ -179,14 +179,14 @@ export const FreeModeView: React.FC<FreeModeViewProps> = ({
   return (
     <div className="space-y-8">
       {/* Unified 12-Col Instrument Console */}
-      <div className="grid grid-cols-1 divide-y divide-[var(--border-hairline)] border border-[var(--border-hairline)] bg-[var(--bg-panel)] lg:grid-cols-12 lg:divide-x lg:divide-y-0">
+      <div className="fresh-panel grid grid-cols-1 divide-y divide-[var(--border-hairline)] overflow-hidden lg:grid-cols-12 lg:divide-x lg:divide-y-0">
         {/* Left Zone (7 cols): Telegraph Key Module */}
         <section className="p-6 lg:col-span-7">
-          <div className="mb-4">
+          <div className="mb-5">
             <h2 className="text-sm font-semibold text-[var(--ink-primary)]">
               01. Sakelar Ketuk Telegraf
             </h2>
-            <p className="mt-0.5 text-xs text-[var(--ink-secondary)]">
+            <p className="mt-1 text-xs text-[var(--ink-secondary)]">
               Tekan singkat untuk Titik, tahan lebih lama untuk Garis, atau gunakan Spasi.
             </p>
           </div>
@@ -222,13 +222,13 @@ export const FreeModeView: React.FC<FreeModeViewProps> = ({
             </div>
 
             <div>
-              <div className="mb-1.5 flex items-center justify-between text-xs text-[var(--ink-secondary)]">
+              <div className="mb-2 flex items-center justify-between text-xs text-[var(--ink-secondary)]">
                 <span>Terjemahan Teks</span>
                 <button
                   type="button"
                   onClick={() => handleCopy(decoded.text, 'text')}
                   disabled={!decoded.text}
-                  className="inline-flex items-center gap-1 font-medium text-[var(--accent)] disabled:opacity-40"
+                  className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] disabled:opacity-40"
                 >
                   {copied === 'text' ? (
                     <>
@@ -241,7 +241,7 @@ export const FreeModeView: React.FC<FreeModeViewProps> = ({
                   )}
                 </button>
               </div>
-              <div className="min-h-[84px] rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5 text-xl font-semibold tracking-wide text-[var(--ink-primary)]">
+              <div className="min-h-[88px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 text-xl font-bold tracking-wide text-[var(--ink-primary)]">
                 {decoded.text || (
                   <span className="text-sm font-normal text-[var(--ink-muted)]">
                     Mulai ketuk untuk menerjemahkan...
@@ -251,13 +251,13 @@ export const FreeModeView: React.FC<FreeModeViewProps> = ({
             </div>
 
             <div>
-              <div className="mb-1.5 flex items-center justify-between text-xs text-[var(--ink-secondary)]">
+              <div className="mb-2 flex items-center justify-between text-xs text-[var(--ink-secondary)]">
                 <span>Rangkaian Kode Morse</span>
                 <button
                   type="button"
                   onClick={() => handleCopy(combinedMorse, 'morse')}
                   disabled={!combinedMorse}
-                  className="inline-flex items-center gap-1 font-medium text-[var(--accent)] disabled:opacity-40"
+                  className="inline-flex items-center gap-1 font-semibold text-[var(--accent)] disabled:opacity-40"
                 >
                   {copied === 'morse' ? (
                     <>
@@ -270,7 +270,7 @@ export const FreeModeView: React.FC<FreeModeViewProps> = ({
                   )}
                 </button>
               </div>
-              <div className="min-h-[72px] rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5 font-mono text-sm leading-relaxed tracking-widest text-[var(--ink-secondary)]">
+              <div className="min-h-[76px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 font-mono text-sm leading-relaxed tracking-widest text-[var(--ink-secondary)]">
                 {combinedMorse || '—'}
               </div>
             </div>
@@ -281,7 +281,7 @@ export const FreeModeView: React.FC<FreeModeViewProps> = ({
               type="button"
               onClick={handlePlayToggle}
               disabled={playbackTokens.filter((t) => t.supported && !t.isWordSpace).length === 0}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-[4px] bg-[var(--accent)] px-4 py-2 text-xs font-semibold whitespace-nowrap text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-semibold whitespace-nowrap text-[var(--accent-ink)] transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-40"
             >
               {playbackStatus === 'playing' ? (
                 <>
@@ -299,7 +299,7 @@ export const FreeModeView: React.FC<FreeModeViewProps> = ({
               <button
                 type="button"
                 onClick={() => playerRef.current?.stop()}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-3.5 py-2 text-xs font-medium whitespace-nowrap text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-panel)] px-4 py-2 text-xs font-semibold whitespace-nowrap text-[var(--ink-primary)] hover:border-[var(--border-strong)]"
               >
                 <Square className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Berhenti</span>
@@ -325,8 +325,8 @@ export const FreeModeView: React.FC<FreeModeViewProps> = ({
 
       {/* Clean Ledger History */}
       {(user ? savedNotes.length > 0 : history.length > 0) && (
-        <section className="border border-[var(--border-hairline)] bg-[var(--bg-panel)]">
-          <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-5 py-3">
+        <section className="fresh-panel overflow-hidden">
+          <div className="flex items-center justify-between border-b border-[var(--border-hairline)] px-6 py-4">
             <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
               Riwayat Sesi Tersimpan
             </h3>
@@ -349,7 +349,7 @@ export const FreeModeView: React.FC<FreeModeViewProps> = ({
               ? savedNotes.map((note) => (
                   <div
                     key={note.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+                    className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5"
                   >
                     <div className="min-w-0">
                       <div className="text-sm font-semibold text-[var(--ink-primary)]">
@@ -371,7 +371,7 @@ export const FreeModeView: React.FC<FreeModeViewProps> = ({
                           setCurrentBuffer('');
                           setMorseStream(note.morse);
                         }}
-                        className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
+                        className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-[var(--ink-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
                       >
                         Muat ke Studio
                       </button>
@@ -379,7 +379,7 @@ export const FreeModeView: React.FC<FreeModeViewProps> = ({
                         type="button"
                         onClick={() => void deleteMorseNote(note.id)}
                         aria-label="Hapus catatan"
-                        className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs text-[var(--ink-secondary)] transition-colors hover:text-[var(--status-err-text)]"
+                        className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2 text-xs text-[var(--ink-secondary)] transition-colors hover:border-[var(--status-err-border)] hover:text-[var(--status-err-text)]"
                       >
                         <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                       </button>
@@ -389,7 +389,7 @@ export const FreeModeView: React.FC<FreeModeViewProps> = ({
               : history.map((item) => (
                   <div
                     key={item.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3"
+                    className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5"
                   >
                     <div className="min-w-0">
                       <div className="text-sm font-semibold text-[var(--ink-primary)]">
@@ -406,7 +406,7 @@ export const FreeModeView: React.FC<FreeModeViewProps> = ({
                         setCurrentBuffer('');
                         setMorseStream(item.morse);
                       }}
-                      className="rounded-[4px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium whitespace-nowrap text-[var(--ink-primary)] transition-colors hover:border-[var(--border-strong)]"
+                      className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-[var(--ink-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
                     >
                       Muat ke Studio
                     </button>
