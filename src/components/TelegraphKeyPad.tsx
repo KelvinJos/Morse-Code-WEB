@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { CornerDownLeft, Space, Delete, Check } from 'lucide-react';
+import { CornerDownLeft, Space, Delete, Check, Flashlight, FlashlightOff } from 'lucide-react';
 import { getUnitDurationMs, MorseSymbol, REVERSE_MORSE_MAP } from '../data/morseData';
 import { AudioSettings, morseAudio } from '../utils/morseAudio';
+import { FlashlightState, morseFlashlight } from '../utils/morseFlashlight';
 
 interface TelegraphKeyPadProps {
   audioSettings: AudioSettings;
@@ -36,11 +37,16 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
   const [isPressed, setIsPressed] = useState(false);
   const [holdMs, setHoldMs] = useState(0);
   const [lastDetected, setLastDetected] = useState<{ sym: MorseSymbol; ms: number } | null>(null);
+  const [flashlight, setFlashlight] = useState<FlashlightState>(() => morseFlashlight.getState());
 
   const pressStartRef = useRef<number | null>(null);
   const rafRef = useRef<number | null>(null);
   const charTimerRef = useRef<number | null>(null);
   const wordTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return morseFlashlight.subscribe(setFlashlight);
+  }, []);
 
   const unitMs = getUnitDurationMs(audioSettings.wpm);
   const ditMaxMs = Math.round(unitMs * 1.9);
@@ -75,6 +81,7 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
       clearAutoTimers();
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       morseAudio.stopLiveTone();
+      morseFlashlight.setTorch(false);
     };
   }, [clearAutoTimers]);
 
@@ -92,6 +99,7 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
     setIsPressed(true);
     setHoldMs(0);
     morseAudio.startLiveTone(audioSettings.frequency, audioSettings.volume);
+    morseFlashlight.setTorch(true);
     onSignalStart?.();
     rafRef.current = requestAnimationFrame(updateHoldProgress);
   }, [audioSettings.frequency, audioSettings.volume, clearAutoTimers, onSignalStart, updateHoldProgress]);
@@ -107,6 +115,7 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
       rafRef.current = null;
     }
     morseAudio.stopLiveTone();
+    morseFlashlight.setTorch(false);
 
     const sym: MorseSymbol = elapsed < ditMaxMs ? '.' : '-';
     setLastDetected({ sym, ms: elapsed });
@@ -224,6 +233,36 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
               · {lastDetected.ms} ms
             </span>
           )}
+          <motion.button
+            whileTap={{ scale: 0.96 }}
+            type="button"
+            onClick={() => void morseFlashlight.toggle()}
+            title={
+              flashlight.enabled
+                ? flashlight.mode === 'torch'
+                  ? 'Mode aktif: Senter Kamera perangkat'
+                  : 'Mode aktif: Kilat Layar (fallback otomatis karena senter kamera tidak tersedia)'
+                : 'Aktifkan senter mengikuti irama ketukan Morse'
+            }
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+              flashlight.enabled
+                ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--accent)]'
+                : 'border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+            }`}
+          >
+            {flashlight.enabled ? (
+              <Flashlight className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <FlashlightOff className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>
+              {flashlight.enabled
+                ? flashlight.mode === 'torch'
+                  ? 'Senter: Kamera'
+                  : 'Senter: Layar'
+                : 'Senter: Mati'}
+            </span>
+          </motion.button>
           {onToggleAutoCommit && (
             <motion.button
               whileTap={{ scale: 0.96 }}
@@ -240,6 +279,21 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
           )}
         </div>
       </div>
+
+      {/* Screen-flash overlay fallback for devices without camera torch */}
+      <AnimatePresence>
+        {flashlight.enabled && flashlight.mode === 'screen' && flashlight.isOn && (
+          <motion.div
+            key="screen-flash-overlay"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 0.92 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.04 }}
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 z-50 bg-[#FFFDF5]"
+          />
+        )}
+      </AnimatePresence>
 
       {/* Hold Duration Gauge */}
       <div className="space-y-2">
@@ -321,6 +375,7 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
           onClick={() => {
             clearAutoTimers();
             morseAudio.playTonePulse(unitMs, audioSettings.frequency, audioSettings.volume);
+            morseFlashlight.pulse(unitMs);
             onSignalEnd?.('.');
             onAppendSymbol('.');
             scheduleAutoTimers();
@@ -337,6 +392,7 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
           onClick={() => {
             clearAutoTimers();
             morseAudio.playTonePulse(unitMs * 3, audioSettings.frequency, audioSettings.volume);
+            morseFlashlight.pulse(unitMs * 3);
             onSignalEnd?.('-');
             onAppendSymbol('-');
             scheduleAutoTimers();
