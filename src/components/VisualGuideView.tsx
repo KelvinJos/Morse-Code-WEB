@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Volume2, Search, RotateCcw, ArrowRight } from 'lucide-react';
 import {
   DICHOTOMY_TREE,
@@ -193,14 +194,22 @@ export const VisualGuideView: React.FC<VisualGuideViewProps> = ({ audioSettings 
                 Posisi Cabang Saat Ini
               </div>
               <div className="mt-2 flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-4xl font-bold text-[var(--ink-primary)]">
-                    {currentNode?.label ?? 'Mulai'}
-                  </div>
-                  <div className="mt-1 font-mono text-sm font-semibold text-[var(--accent)]">
-                    {treePath ? `Jalur: ${treePath}` : 'Pilih Titik atau Garis'}
-                  </div>
-                </div>
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={treePath || 'root'}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    <div className="text-4xl font-bold text-[var(--ink-primary)]">
+                      {currentNode?.label ?? 'Mulai'}
+                    </div>
+                    <div className="mt-1 font-mono text-sm font-semibold text-[var(--accent)]">
+                      {treePath ? `Jalur: ${treePath}` : 'Pilih Titik atau Garis'}
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
                 {treePath && currentNode && (
                   <button
                     type="button"
@@ -372,79 +381,101 @@ export const VisualGuideView: React.FC<VisualGuideViewProps> = ({ audioSettings 
                   { id: 'angka', label: 'Angka' },
                   { id: 'tanda_baca', label: 'Simbol' },
                 ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setFilter(tab.id)}
-                  className={`rounded-lg px-3 py-1 text-xs font-semibold whitespace-nowrap transition-all ${
-                    filter === tab.id
-                      ? 'bg-[var(--bg-panel)] text-[var(--ink-primary)] shadow-sm'
-                      : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+              ).map((tab) => {
+                const active = filter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setFilter(tab.id)}
+                    className={`relative rounded-lg px-3 py-1 text-xs font-semibold whitespace-nowrap transition-colors ${
+                      active
+                        ? 'text-[var(--ink-primary)]'
+                        : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="guide-filter-pill"
+                        transition={{ type: 'spring', stiffness: 460, damping: 35 }}
+                        className="absolute inset-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)] shadow-xs"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
 
         {filteredEntries.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-panel)]/50 py-12 text-center text-sm text-[var(--ink-muted)]">
+          <div className="rounded-xl border border-dashed border-[var(--border-strong)]/60 bg-[var(--bg-panel)]/50 py-12 text-center text-sm text-[var(--ink-muted)]">
             Tidak ada karakter yang cocok dengan pencarian &ldquo;{searchQuery}&rdquo;.
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-            {filteredEntries.map((entry) => {
-              const isLit = activeChar === entry.char;
-              return (
-                <button
-                  key={entry.char}
-                  type="button"
-                  onClick={() => playEntry(entry)}
-                  className={`group flex flex-col justify-between rounded-xl border p-3.5 text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
-                    isLit
-                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] shadow-sm'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-panel)] hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-sm'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xl font-bold text-[var(--ink-primary)]">
-                      {entry.char}
-                    </span>
-                    <Volume2
-                      className={`h-3.5 w-3.5 transition-colors ${
-                        isLit
-                          ? 'text-[var(--accent)]'
-                          : 'text-[var(--ink-muted)] group-hover:text-[var(--accent)]'
-                      }`}
-                      aria-hidden="true"
-                    />
-                  </div>
+            <AnimatePresence mode="popLayout" initial={false}>
+              {filteredEntries.map((entry) => {
+                const isLit = activeChar === entry.char;
+                return (
+                  <motion.button
+                    layout
+                    key={entry.char}
+                    type="button"
+                    initial={{ opacity: 0, scale: 0.92 }}
+                    animate={{
+                      opacity: 1,
+                      scale: isLit ? 1.04 : 1,
+                    }}
+                    exit={{ opacity: 0, scale: 0.9 }}
+                    whileHover={{ y: -3, transition: { duration: 0.14 } }}
+                    whileTap={{ scale: 0.95 }}
+                    transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                    onClick={() => playEntry(entry)}
+                    className={`group flex flex-col justify-between rounded-lg border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                      isLit
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] shadow-[0_6px_16px_-8px_rgba(217,70,30,0.45)]'
+                        : 'border-[var(--border-hairline)] bg-[var(--bg-panel)] hover:border-[var(--border-strong)]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xl font-bold text-[var(--ink-primary)]">
+                        {entry.char}
+                      </span>
+                      <Volume2
+                        className={`h-3.5 w-3.5 transition-colors ${
+                          isLit
+                            ? 'text-[var(--accent)]'
+                            : 'text-[var(--ink-muted)] group-hover:text-[var(--accent)]'
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </div>
 
-                  <div className="my-2.5 flex min-h-[14px] flex-wrap items-center gap-1">
-                    {entry.code.split('').map((sym, idx) =>
-                      sym === '.' ? (
-                        <span
-                          key={idx}
-                          className="inline-block h-2 w-2 rounded-full bg-[var(--signal-dit)]"
-                        />
-                      ) : (
-                        <span
-                          key={idx}
-                          className="inline-block h-2 w-4 rounded-full bg-[var(--signal-dah)]"
-                        />
-                      ),
-                    )}
-                  </div>
+                    <div className="my-2.5 flex min-h-[14px] flex-wrap items-center gap-1">
+                      {entry.code.split('').map((sym, idx) =>
+                        sym === '.' ? (
+                          <span
+                            key={idx}
+                            className="inline-block h-2 w-2 rounded-full bg-[var(--signal-dit)]"
+                          />
+                        ) : (
+                          <span
+                            key={idx}
+                            className="inline-block h-2 w-4 rounded-sm bg-[var(--signal-dah)]"
+                          />
+                        ),
+                      )}
+                    </div>
 
-                  <div className="font-mono text-xs font-medium text-[var(--ink-secondary)]">
-                    {entry.code}
-                  </div>
-                </button>
-              );
-            })}
+                    <div className="font-mono text-xs font-medium text-[var(--ink-secondary)]">
+                      {entry.code}
+                    </div>
+                  </motion.button>
+                );
+              })}
+            </AnimatePresence>
           </div>
         )}
       </section>

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ArrowLeftRight,
   Bookmark,
@@ -201,32 +202,37 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
           role="tablist"
           aria-label="Arah terjemahan"
         >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={direction === 'text-to-morse'}
-            onClick={() => handleDirectionChange('text-to-morse')}
-            className={`rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all duration-150 ${
-              direction === 'text-to-morse'
-                ? 'bg-[var(--bg-panel)] text-[var(--ink-primary)] shadow-sm'
-                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-            }`}
-          >
-            Teks → Kode Morse
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={direction === 'morse-to-text'}
-            onClick={() => handleDirectionChange('morse-to-text')}
-            className={`rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap transition-all duration-150 ${
-              direction === 'morse-to-text'
-                ? 'bg-[var(--bg-panel)] text-[var(--ink-primary)] shadow-sm'
-                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
-            }`}
-          >
-            Kode Morse → Teks
-          </button>
+          {(
+            [
+              { id: 'text-to-morse', label: 'Teks → Kode Morse' },
+              { id: 'morse-to-text', label: 'Kode Morse → Teks' },
+            ] as const
+          ).map((item) => {
+            const active = direction === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => handleDirectionChange(item.id)}
+                className={`relative rounded-lg px-4 py-2 text-xs font-semibold whitespace-nowrap transition-colors ${
+                  active
+                    ? 'text-[var(--ink-primary)]'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="translator-dir-pill"
+                    transition={{ type: 'spring', stiffness: 460, damping: 35 }}
+                    className="absolute inset-0 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-panel)] shadow-xs"
+                  />
+                )}
+                <span className="relative z-10">{item.label}</span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex flex-wrap items-center gap-4 text-xs">
@@ -489,15 +495,17 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
 
             {/* Live Audio Signal Indicator */}
             <div className="flex items-center gap-2.5">
-              <span
-                aria-hidden="true"
-                className={`inline-block h-3 w-3 rounded-full transition-colors duration-75 ${
-                  isSignalLit
-                    ? 'bg-[var(--accent)] ring-4 ring-[var(--accent-soft)]'
-                    : 'bg-[var(--bg-recessed)]'
-                }`}
-              />
-              <span className="font-mono text-xs text-[var(--ink-secondary)]">
+              <span className="relative flex h-3 w-3 items-center justify-center" aria-hidden="true">
+                {isSignalLit && (
+                  <span className="absolute inline-flex h-full w-full rounded-full bg-[var(--accent)] opacity-60 animate-signal-ring" />
+                )}
+                <span
+                  className={`relative inline-block h-2.5 w-2.5 rounded-full transition-colors duration-75 ${
+                    isSignalLit ? 'bg-[var(--accent)]' : 'bg-[var(--border-strong)]/50'
+                  }`}
+                />
+              </span>
+              <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-[var(--ink-secondary)]">
                 {playbackStatus === 'playing'
                   ? isSignalLit
                     ? 'Sinyal: Aktif'
@@ -511,30 +519,39 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
         </section>
       </div>
 
-      {/* Inline Telegraph Key Drawer */}
-      {showKeyPad && (
-        <section className="fresh-panel p-6">
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
-              Sakelar Telegraf Langsung
-            </h3>
-            <span className="text-xs text-[var(--ink-muted)]">
-              Ketukan otomatis mengisi kolom Kode Morse
-            </span>
-          </div>
-          <TelegraphKeyPad
-            compact
-            audioSettings={audioSettings}
-            autoCommit={autoCommit}
-            onToggleAutoCommit={setAutoCommit}
-            currentBuffer={keyBuffer}
-            onAppendSymbol={handleAppendSymbol}
-            onCommitChar={commitKeyBuffer}
-            onWordSpace={handleKeyWordSpace}
-            onBackspace={handleKeyBackspace}
-          />
-        </section>
-      )}
+      {/* Animated Inline Telegraph Key Drawer */}
+      <AnimatePresence initial={false}>
+        {showKeyPad && (
+          <motion.section
+            key="keypad-drawer"
+            initial={{ opacity: 0, y: -10, scale: 0.99 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.99 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            className="fresh-panel p-6"
+          >
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
+                Sakelar Telegraf Langsung
+              </h3>
+              <span className="text-xs text-[var(--ink-muted)]">
+                Ketukan otomatis mengisi kolom Kode Morse
+              </span>
+            </div>
+            <TelegraphKeyPad
+              compact
+              audioSettings={audioSettings}
+              autoCommit={autoCommit}
+              onToggleAutoCommit={setAutoCommit}
+              currentBuffer={keyBuffer}
+              onAppendSymbol={handleAppendSymbol}
+              onCommitChar={commitKeyBuffer}
+              onWordSpace={handleKeyWordSpace}
+              onBackspace={handleKeyBackspace}
+            />
+          </motion.section>
+        )}
+      </AnimatePresence>
 
       {/* Visual Rhythm Tape */}
       <section className="space-y-3.5">
@@ -553,7 +570,7 @@ export const TranslatorView: React.FC<TranslatorViewProps> = ({
               Titik (1 unit)
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="inline-block h-2.5 w-5 rounded-full bg-[var(--signal-dah)]" />
+              <span className="inline-block h-2.5 w-5 rounded-sm bg-[var(--signal-dah)]" />
               Garis (3 unit)
             </span>
           </div>

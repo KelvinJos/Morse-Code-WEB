@@ -8,6 +8,19 @@ interface AudioControlBarProps {
   compact?: boolean;
 }
 
+const TickScale: React.FC<{ count?: number }> = ({ count = 9 }) => (
+  <div className="mt-2 flex items-center justify-between px-0.5" aria-hidden="true">
+    {Array.from({ length: count }).map((_, idx) => (
+      <span
+        key={idx}
+        className={`w-[1px] bg-[var(--border-strong)]/60 ${
+          idx === 0 || idx === count - 1 || idx === Math.floor(count / 2) ? 'h-2.5' : 'h-1.5'
+        }`}
+      />
+    ))}
+  </div>
+);
+
 export const AudioControlBar: React.FC<AudioControlBarProps> = ({
   settings,
   onChange,
@@ -20,12 +33,15 @@ export const AudioControlBar: React.FC<AudioControlBarProps> = ({
       aria-label="Kalibrasi audio dan kecepatan"
       className="fresh-panel overflow-hidden"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] px-6 py-4">
-        <h3 className="text-sm font-semibold text-[var(--ink-primary)]">
-          Kalibrasi Audio &amp; Kecepatan
-        </h3>
-        <span className="font-mono text-xs text-[var(--ink-secondary)] tabular-nums">
-          1 Dit = {unitMs} ms · 1 Dah = {unitMs * 3} ms
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-recessed)]/45 px-6 py-3.5">
+        <div className="flex items-center gap-2">
+          <span className="h-1.5 w-1.5 rounded-full bg-[var(--ink-primary)]" aria-hidden="true" />
+          <h3 className="font-mono text-[11px] font-semibold tracking-[0.12em] text-[var(--ink-primary)] uppercase">
+            Kalibrasi Audio &amp; Kecepatan
+          </h3>
+        </div>
+        <span className="font-mono text-[11px] font-medium text-[var(--ink-secondary)] tabular-nums">
+          DIT {unitMs} ms · DAH {unitMs * 3} ms
         </span>
       </div>
 
@@ -37,7 +53,7 @@ export const AudioControlBar: React.FC<AudioControlBarProps> = ({
         }`}
       >
         {/* WPM Control */}
-        <div className="p-6">
+        <div className="p-5 sm:p-6">
           <div className="flex items-baseline justify-between gap-2">
             <label
               htmlFor="audio-wpm"
@@ -46,10 +62,10 @@ export const AudioControlBar: React.FC<AudioControlBarProps> = ({
               Kecepatan Ketuk
             </label>
             <div className="font-mono tabular-nums">
-              <span className="text-xl font-bold text-[var(--ink-primary)]">
+              <span className="text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
                 {settings.wpm}
               </span>
-              <span className="ml-1 text-xs text-[var(--ink-muted)]">WPM</span>
+              <span className="ml-1 text-[11px] font-medium text-[var(--ink-muted)]">WPM</span>
             </div>
           </div>
           <div className="mt-4">
@@ -63,15 +79,16 @@ export const AudioControlBar: React.FC<AudioControlBarProps> = ({
               onChange={(e) => onChange({ ...settings, wpm: Number(e.target.value) })}
               className="instrument-slider"
             />
+            <TickScale count={11} />
           </div>
-          <div className="mt-2.5 flex justify-between font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">
+          <div className="mt-1.5 flex justify-between font-mono text-[10px] text-[var(--ink-muted)] tabular-nums">
             <span>5 WPM</span>
             <span>30 WPM</span>
           </div>
         </div>
 
         {/* Frequency Control */}
-        <div className="p-6">
+        <div className="p-5 sm:p-6">
           <div className="flex items-baseline justify-between gap-2">
             <label
               htmlFor="audio-freq"
@@ -80,10 +97,10 @@ export const AudioControlBar: React.FC<AudioControlBarProps> = ({
               Frekuensi Nada
             </label>
             <div className="font-mono tabular-nums">
-              <span className="text-xl font-bold text-[var(--ink-primary)]">
+              <span className="text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
                 {settings.frequency}
               </span>
-              <span className="ml-1 text-xs text-[var(--ink-muted)]">Hz</span>
+              <span className="ml-1 text-[11px] font-medium text-[var(--ink-muted)]">Hz</span>
             </div>
           </div>
           <div className="mt-4">
@@ -97,15 +114,16 @@ export const AudioControlBar: React.FC<AudioControlBarProps> = ({
               onChange={(e) => onChange({ ...settings, frequency: Number(e.target.value) })}
               className="instrument-slider"
             />
+            <TickScale count={11} />
           </div>
-          <div className="mt-2.5 flex justify-between font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">
+          <div className="mt-1.5 flex justify-between font-mono text-[10px] text-[var(--ink-muted)] tabular-nums">
             <span>400 Hz</span>
             <span>900 Hz</span>
           </div>
         </div>
 
         {/* Volume Control */}
-        <div className="p-6">
+        <div className="p-5 sm:p-6">
           <div className="flex items-baseline justify-between gap-2">
             <label
               htmlFor="audio-vol"
@@ -114,10 +132,10 @@ export const AudioControlBar: React.FC<AudioControlBarProps> = ({
               Volume Sinyal
             </label>
             <div className="font-mono tabular-nums">
-              <span className="text-xl font-bold text-[var(--ink-primary)]">
+              <span className="text-2xl font-bold tracking-tight text-[var(--ink-primary)]">
                 {Math.round(settings.volume * 100)}
               </span>
-              <span className="ml-0.5 text-xs text-[var(--ink-muted)]">%</span>
+              <span className="ml-0.5 text-[11px] font-medium text-[var(--ink-muted)]">%</span>
             </div>
           </div>
           <div className="mt-4">
@@ -131,8 +149,9 @@ export const AudioControlBar: React.FC<AudioControlBarProps> = ({
               onChange={(e) => onChange({ ...settings, volume: Number(e.target.value) / 100 })}
               className="instrument-slider"
             />
+            <TickScale count={11} />
           </div>
-          <div className="mt-2.5 flex justify-between font-mono text-[11px] text-[var(--ink-muted)] tabular-nums">
+          <div className="mt-1.5 flex justify-between font-mono text-[10px] text-[var(--ink-muted)] tabular-nums">
             <span>10%</span>
             <span>100%</span>
           </div>

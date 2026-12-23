@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Play, Pause, Square, Copy, Check, Trash2 } from 'lucide-react';
 import { MorseSymbol, parseMorseToText } from '../data/morseData';
 import { AudioSettings, MorseSequencePlayer, PlaybackCursor, PlaybackStatus } from '../utils/morseAudio';
@@ -345,73 +346,88 @@ export const FreeModeView: React.FC<FreeModeViewProps> = ({
             </button>
           </div>
           <div className="divide-y divide-[var(--border-hairline)]">
-            {user
-              ? savedNotes.map((note) => (
-                  <div
-                    key={note.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[var(--ink-primary)]">
-                        {note.decodedText}
+            <AnimatePresence initial={false}>
+              {user
+                ? savedNotes.map((note) => (
+                    <motion.div
+                      layout
+                      key={note.id}
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                      className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 transition-colors hover:bg-[var(--bg-recessed)]/45"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-[var(--ink-primary)]">
+                          {note.decodedText}
+                        </div>
+                        <div className="truncate font-mono text-xs text-[var(--ink-muted)]">
+                          {note.morse} ·{' '}
+                          {new Date(note.createdAt).toLocaleTimeString('id-ID', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </div>
                       </div>
-                      <div className="truncate font-mono text-xs text-[var(--ink-muted)]">
-                        {note.morse} ·{' '}
-                        {new Date(note.createdAt).toLocaleTimeString('id-ID', {
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        })}
+                      <div className="flex items-center gap-2">
+                        <motion.button
+                          whileTap={{ scale: 0.96 }}
+                          type="button"
+                          onClick={() => {
+                            playerRef.current?.stop();
+                            setCurrentBuffer('');
+                            setMorseStream(note.morse);
+                          }}
+                          className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-[var(--ink-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                        >
+                          Muat ke Studio
+                        </motion.button>
+                        <motion.button
+                          whileTap={{ scale: 0.92 }}
+                          type="button"
+                          onClick={() => void deleteMorseNote(note.id)}
+                          aria-label="Hapus catatan"
+                          className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2 text-xs text-[var(--ink-secondary)] transition-colors hover:border-[var(--status-err-border)] hover:text-[var(--status-err-text)]"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </motion.button>
                       </div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
+                    </motion.div>
+                  ))
+                : history.map((item) => (
+                    <motion.div
+                      layout
+                      key={item.id}
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                      className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 transition-colors hover:bg-[var(--bg-recessed)]/45"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-[var(--ink-primary)]">
+                          {item.text}
+                        </div>
+                        <div className="truncate font-mono text-xs text-[var(--ink-muted)]">
+                          {item.morse} · {item.timestamp}
+                        </div>
+                      </div>
+                      <motion.button
+                        whileTap={{ scale: 0.96 }}
                         type="button"
                         onClick={() => {
                           playerRef.current?.stop();
                           setCurrentBuffer('');
-                          setMorseStream(note.morse);
+                          setMorseStream(item.morse);
                         }}
-                        className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-[var(--ink-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                        className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-[var(--ink-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
                       >
                         Muat ke Studio
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void deleteMorseNote(note.id)}
-                        aria-label="Hapus catatan"
-                        className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2 text-xs text-[var(--ink-secondary)] transition-colors hover:border-[var(--status-err-border)] hover:text-[var(--status-err-text)]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
-                ))
-              : history.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5"
-                  >
-                    <div className="min-w-0">
-                      <div className="text-sm font-semibold text-[var(--ink-primary)]">
-                        {item.text}
-                      </div>
-                      <div className="truncate font-mono text-xs text-[var(--ink-muted)]">
-                        {item.morse} · {item.timestamp}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playerRef.current?.stop();
-                        setCurrentBuffer('');
-                        setMorseStream(item.morse);
-                      }}
-                      className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-[var(--ink-primary)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
-                    >
-                      Muat ke Studio
-                    </button>
-                  </div>
-                ))}
+                      </motion.button>
+                    </motion.div>
+                  ))}
+            </AnimatePresence>
           </div>
         </section>
       )}
