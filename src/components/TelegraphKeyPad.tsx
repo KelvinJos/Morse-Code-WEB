@@ -43,6 +43,10 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
   const rafRef = useRef<number | null>(null);
   const charTimerRef = useRef<number | null>(null);
   const wordTimerRef = useRef<number | null>(null);
+  const onCommitCharRef = useRef(onCommitChar);
+  const onWordSpaceRef = useRef(onWordSpace);
+  onCommitCharRef.current = onCommitChar;
+  onWordSpaceRef.current = onWordSpace;
 
   useEffect(() => {
     return morseFlashlight.subscribe(setFlashlight);
@@ -69,12 +73,12 @@ export const TelegraphKeyPad: React.FC<TelegraphKeyPadProps> = ({
     if (!autoCommit) return;
 
     charTimerRef.current = window.setTimeout(() => {
-      onCommitChar();
+      onCommitCharRef.current();
       wordTimerRef.current = window.setTimeout(() => {
-        onWordSpace();
+        onWordSpaceRef.current();
       }, Math.max(220, wordPauseMs - charPauseMs));
     }, charPauseMs);
-  }, [autoCommit, charPauseMs, clearAutoTimers, onCommitChar, onWordSpace, wordPauseMs]);
+  }, [autoCommit, charPauseMs, clearAutoTimers, wordPauseMs]);
 
   useEffect(() => {
     return () => {
